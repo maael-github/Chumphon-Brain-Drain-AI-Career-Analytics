@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full bg-slate-50">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chumphon Brain Drain & AI Career Analytics | ระบบวิเคราะห์ภาวะสมองไหลและโอกาสได้อาชีพจังหวัดชุมพรด้วย AI</title>
+  
+  <meta name="description" content="ระบบวิเคราะห์ภาวะสมองไหลและโอกาสทางอาชีพของจังหวัดชุมพรด้วย Gemini AI และ Firestore Database เพื่อลดความเหลื่อมล้ำและส่งเสริมการพัฒนาอาชีพในท้องถิ่นอย่างยั่งยืน">
+  
+  <!-- Browser Favicon Logo -->
+  <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="apple-touch-icon" href="assets/logo.png">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <!-- Leaflet CSS for Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  
+  <!-- SweetAlert2 for Modern Alerts -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- Custom Styles & Fonts -->
+  <link rel="stylesheet" href="css/styles.css">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            gov: {
+              navy: '#1E3A8A',
+              slate: '#0F172A',
+              gold: '#D97706',
+              amber: '#F59E0B',
+              red: '#DC2626'
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="h-full flex flex-col font-prompt text-slate-800 antialiased selection:bg-amber-100 selection:text-amber-900">
+
+  <!-- Header & Sleek Minimal Navigation Bar -->
+  <header class="bg-gov-slate text-white sticky top-0 z-50 border-b border-slate-800/80 shadow-md backdrop-blur-md bg-opacity-95">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        
+        <!-- Left Side: Brand & Logo in White Rounded Container -->
+        <div class="flex items-center space-x-3">
+          <div class="bg-white p-1 rounded-xl border border-white/30 shadow-md flex items-center justify-center h-11 w-11 overflow-hidden">
+            <img src="assets/logo.png" alt="Chumphon AI Logo" class="h-full w-full object-contain">
+          </div>
+          <div class="flex items-center space-x-2">
+            <h1 class="text-base font-bold tracking-tight text-white">
+              Chumphon Brain Drain
+            </h1>
+            <span class="px-2 py-0.5 text-[10px] font-bold bg-gov-gold/90 text-slate-950 rounded uppercase tracking-wider hidden sm:inline-block">AI Analytics</span>
+          </div>
+        </div>
+
+        <!-- Center: Minimal Tab Navigation (Desktop) -->
+        <nav class="hidden md:flex items-center space-x-1.5 p-1 bg-slate-900/90 rounded-2xl border border-slate-800 shadow-inner text-xs font-semibold">
+          <button data-tab="dashboard" class="nav-tab-btn active px-4 py-2 rounded-xl bg-blue-600 text-white font-bold shadow-md shadow-blue-950/50 transition-all duration-300 flex items-center space-x-2 cursor-pointer hover:bg-white/10 hover:text-amber-300">
+            <i class="fas fa-chart-pie text-amber-400"></i>
+            <span>ภาพรวมจังหวัด</span>
+          </button>
+          <button data-tab="ai-career" class="nav-tab-btn px-4 py-2 rounded-xl text-slate-300 transition-all duration-300 flex items-center space-x-2 cursor-pointer hover:bg-white/10 hover:text-amber-300">
+            <i class="fas fa-clipboard-check text-amber-400"></i>
+            <span>แบบสำรวจ & AI วางแผนอาชีพ</span>
+          </button>
+          <button data-tab="policy" class="nav-tab-btn px-4 py-2 rounded-xl text-slate-300 transition-all duration-300 flex items-center space-x-2 cursor-pointer hover:bg-white/10 hover:text-amber-300">
+            <i class="fas fa-landmark text-amber-400"></i>
+            <span>สำหรับภาครัฐ</span>
+          </button>
+        </nav>
+
+        <!-- Right Side: Google Auth Controls -->
+        <div class="flex items-center space-x-3">
+          <!-- Unauthenticated State -->
+          <button id="open-auth-btn" class="px-3.5 py-1.5 bg-white text-slate-900 hover:bg-slate-100 font-bold text-xs rounded-lg shadow border border-slate-300 transition flex items-center space-x-2">
+            <i class="fas fa-user-lock text-amber-500 text-xs"></i>
+            <span>เข้าสู่ระบบ / สมัครสมาชิก</span>
+          </button>
+
+          <!-- Authenticated State (Hidden initially) -->
+          <div id="user-profile-menu" class="hidden flex items-center space-x-2.5 bg-slate-900/90 border border-slate-800 px-2.5 py-1 rounded-lg">
+            <img id="user-avatar" class="w-7 h-7 rounded-full border border-gov-gold object-cover" src="" alt="User Avatar">
+            <div class="hidden sm:block text-left text-xs">
+              <span id="user-name" class="font-bold text-white block truncate max-w-[100px]"></span>
+              <span id="user-role-badge" class="px-1 py-0.1 text-[8px] bg-blue-900 text-blue-200 rounded font-semibold">User</span>
+            </div>
+            <button id="google-logout-btn" onclick="window.handleLogout && window.handleLogout()" class="p-1.5 text-slate-400 hover:text-red-400 text-xs transition" title="ออกจากระบบ">
+              <i class="fas fa-sign-out-alt"></i>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+    
+    <!-- Mobile Tab Nav -->
+    <div class="md:hidden grid grid-cols-3 bg-slate-950/90 border-t border-slate-800 p-1.5 gap-1 text-xs">
+      <button data-tab="dashboard" class="nav-tab-btn active py-2 px-1 font-bold text-center rounded-xl bg-blue-600 text-white text-[11px] flex items-center justify-center space-x-1 shadow-md shadow-blue-950/50 transition-all duration-300 cursor-pointer hover:bg-white/10 hover:text-amber-300">
+        <i class="fas fa-chart-pie text-amber-400"></i>
+        <span>ภาพรวม</span>
+      </button>
+      <button data-tab="ai-career" class="nav-tab-btn py-2 px-1 font-semibold text-center rounded-xl bg-transparent text-slate-300 text-[11px] flex items-center justify-center space-x-1 transition-all duration-300 cursor-pointer hover:bg-white/10 hover:text-amber-300">
+        <i class="fas fa-clipboard-check text-amber-400"></i>
+        <span>แบบสำรวจ & AI</span>
+      </button>
+      <button data-tab="policy" class="nav-tab-btn py-2 px-1 font-semibold text-center rounded-xl bg-transparent text-slate-300 text-[11px] flex items-center justify-center space-x-1 transition-all duration-300 cursor-pointer hover:bg-white/10 hover:text-amber-300">
+        <i class="fas fa-landmark text-amber-400"></i>
+        <span>สำหรับภาครัฐ</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ==================== TAB 1: DASHBOARD & MAP ==================== -->
+    <section id="dashboard-tab" class="tab-content space-y-6">
+      
+      <!-- Top Banner Summary Interactive Stats Cards (100% Dynamic - No Mockup) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        
+        <!-- KPI Card 1: Graduates -->
+        <div id="kpi-card-1" class="kpi-card glass-card p-4 rounded-xl border-l-4 border-gov-navy hover:shadow-lg transition cursor-pointer group relative">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-semibold text-slate-500 block">ผู้สำเร็จการศึกษาในชุมพร/ปี</span>
+              <span id="kpi-val-graduates" class="text-2xl font-bold text-gov-slate">-- <span class="text-xs text-slate-500 font-normal">คน</span></span>
+            </div>
+            <div class="w-10 h-10 rounded-lg bg-blue-50 text-gov-navy flex items-center justify-center group-hover:scale-110 transition">
+              <i class="fas fa-user-graduate text-lg"></i>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+            <span id="kpi-source-graduates" class="text-slate-400"><i class="fas fa-user-shield mr-1"></i>ป้อนโดยแอดมิน</span>
+            <span class="text-gov-navy font-bold group-hover:underline">ดูรายละเอียด <i class="fas fa-chevron-right text-[9px]"></i></span>
+          </div>
+        </div>
+
+        <!-- KPI Card 2: Brain Drain Rate -->
+        <div id="kpi-card-2" class="kpi-card glass-card p-4 rounded-xl border-l-4 border-gov-red hover:shadow-lg transition cursor-pointer group relative">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-semibold text-slate-500 block">อัตราภาวะสมองไหล (ย้ายถิ่น)</span>
+              <span id="kpi-val-braindrain" class="text-2xl font-bold text-gov-red">--% <span class="text-xs text-slate-500 font-normal">ย้ายออก</span></span>
+            </div>
+            <div class="w-10 h-10 rounded-lg bg-red-50 text-gov-red flex items-center justify-center badge-pulse group-hover:scale-110 transition">
+              <i class="fas fa-plane-departure text-lg"></i>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+            <span id="kpi-source-braindrain" class="text-slate-400"><i class="fas fa-sync-alt mr-1"></i>คำนวณสดจากแบบสำรวจ</span>
+            <span class="text-gov-red font-bold group-hover:underline">ดูสถิติจริง <i class="fas fa-chevron-right text-[9px]"></i></span>
+          </div>
+        </div>
+
+        <!-- KPI Card 3: Income Gap -->
+        <div id="kpi-card-3" class="kpi-card glass-card p-4 rounded-xl border-l-4 border-gov-gold hover:shadow-lg transition cursor-pointer group relative">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-semibold text-slate-500 block">ส่วนต่างรายได้เฉลี่ย (Income Gap)</span>
+              <span id="kpi-val-incomegap" class="text-2xl font-bold text-gov-gold">-- <span class="text-xs text-slate-500 font-normal">฿/เดือน</span></span>
+            </div>
+            <div class="w-10 h-10 rounded-lg bg-amber-50 text-gov-gold flex items-center justify-center group-hover:scale-110 transition">
+              <i class="fas fa-coins text-lg"></i>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+            <span id="kpi-source-incomegap" class="text-slate-400"><i class="fas fa-briefcase mr-1"></i>เฉลี่ยจาก 5 กลุ่มอาชีพ</span>
+            <span class="text-gov-gold font-bold group-hover:underline">แยกสายงาน <i class="fas fa-chevron-right text-[9px]"></i></span>
+          </div>
+        </div>
+
+        <!-- KPI Card 4: Opportunity Districts -->
+        <div id="kpi-card-4" class="kpi-card glass-card p-4 rounded-xl border-l-4 border-emerald-600 hover:shadow-lg transition cursor-pointer group relative">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-semibold text-slate-500 block">พื้นที่โอกาสสร้างอาชีพใหม่</span>
+              <span id="kpi-val-districts" class="text-2xl font-bold text-emerald-700">0 <span class="text-xs text-slate-500 font-normal">อำเภอ</span></span>
+            </div>
+            <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition">
+              <i class="fas fa-map-marked-alt text-lg"></i>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+            <span class="text-slate-400"><i class="fas fa-briefcase mr-1"></i>นับจากงาน/งบในระบบ</span>
+            <span class="text-emerald-700 font-bold group-hover:underline">เช็กรายอำเภอ <i class="fas fa-chevron-right text-[9px]"></i></span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Main Map & District Detail Side-by-Side -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Interactive Leaflet Map Container (2 cols) -->
+        <div class="lg:col-span-2 glass-card rounded-2xl p-5 flex flex-col">
+          <div class="space-y-2.5 border-b border-slate-100 pb-3 mb-2">
+            <h2 class="text-base sm:text-lg font-extrabold text-gov-slate flex items-center">
+              <i class="fas fa-map-marked-alt text-gov-navy mr-2 text-xl"></i>
+              <span>แผนที่เชิงพื้นที่ระดับความเหลื่อมล้ำและวิกฤตสมองไหล (8 อำเภอ)</span>
+            </h2>
+
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-0.5">
+              <p class="text-xs text-slate-500 flex items-center">
+                <i class="fas fa-info-circle text-blue-500 mr-1.5 shrink-0"></i>
+                <span>คลิกที่วงกลมสีบนอำเภอเพื่อดูระดับความเหลื่อมล้ำและสถิติตำแหน่งงาน</span>
+              </p>
+
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="px-2.5 py-1 rounded-full bg-red-50 text-red-700 border border-red-200/80 font-semibold whitespace-nowrap flex items-center text-[11px] shadow-2xs">
+                  <span class="w-2.5 h-2.5 rounded-full bg-red-600 inline-block mr-1.5 animate-pulse"></span>
+                  <span>วิกฤตสูง (70%+)</span>
+                </span>
+                <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80 font-semibold whitespace-nowrap flex items-center text-[11px] shadow-2xs">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block mr-1.5"></span>
+                  <span>ปานกลาง (50–69.9%)</span>
+                </span>
+                <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/80 font-semibold whitespace-nowrap flex items-center text-[11px] shadow-2xs">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block mr-1.5"></span>
+                  <span>ต่ำ (&lt;50%)</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div id="chumphon-map" class="w-full flex-1 min-h-[280px] sm:min-h-[440px] rounded-xl border border-slate-200 shadow-inner z-10 mt-2"></div>
+        </div>
+
+        <!-- District Detail Panel (1 col) -->
+        <div class="glass-card rounded-2xl p-5 flex flex-col">
+          <div class="mb-3">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">เลือกอำเภอเพื่อส่องข้อมูล:</label>
+            <select id="district-select" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-gov-navy focus:outline-none">
+              <option value="Mueang">อำเภอเมืองชุมพร</option>
+              <option value="Lang Suan">อำเภอหลังสวน</option>
+              <option value="Tha Sae">อำเภอท่าแซะ</option>
+              <option value="Pathio">อำเภอปะทิว</option>
+              <option value="Sawi">อำเภอสวี</option>
+              <option value="Thung Tako">อำเภอทุ่งตะโก</option>
+              <option value="Lamae">อำเภอละแม</option>
+              <option value="Phato">อำเภอพะโต๊ะ</option>
+            </select>
+          </div>
+
+          <!-- Dynamic Content Container -->
+          <div id="district-detail-content" class="flex-1 bg-white p-4 rounded-xl border border-slate-200 overflow-y-auto max-h-[440px]">
+            <div class="text-center py-10 text-slate-400">
+              <i class="fas fa-mouse-pointer text-3xl mb-2 text-slate-300"></i>
+              <p class="text-xs">เลือกอำเภอจากตัวเลือกหรือคลิกบนแผนที่เพื่อดูข้อมูลเชิงลึก</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Charts Section (Income & Reasons) -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <div class="lg:col-span-2 glass-card rounded-2xl p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b pb-3 gap-2">
+            <div>
+              <h3 class="text-base font-bold text-gov-slate mb-0.5 flex items-center">
+                <i class="fas fa-chart-pie text-gov-gold mr-2"></i> ความต้องการอาชีพและทักษะยุทธศาสตร์ 8 อำเภอในจังหวัดชุมพร
+              </h3>
+              <p class="text-xs text-slate-500">วิเคราะห์สัดส่วนกลุ่มสายงานที่เป็นที่ต้องการเพื่อรองรับการพัฒนาพื้นที่</p>
+            </div>
+            <div class="flex items-center space-x-1.5 flex-shrink-0">
+              <span id="chart-total-jobs-badge" class="px-2.5 py-1 bg-blue-50 text-gov-navy border border-blue-200 text-xs font-bold rounded-lg flex items-center shadow-xs">
+                <i class="fas fa-layer-group text-gov-gold mr-1.5"></i>โอกาสทางอาชีพในพื้นที่:&nbsp;<b id="chart-total-jobs-val" class="mx-1 text-blue-950 font-extrabold">0</b>&nbsp;รายการ
+              </span>
+            </div>
+          </div>
+          <div class="h-72 relative">
+            <canvas id="incomeChart"></canvas>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <h3 class="text-base font-bold text-gov-slate mb-1">
+              <i class="fas fa-pie-chart text-gov-navy mr-2"></i> สาเหตุหลักของการย้ายถิ่นฐาน
+            </h3>
+            <p class="text-xs text-slate-500 mb-2">ทำไมคนชุมพรรุ่นใหม่ถึงไม่กลับมาทำงานบ้านเกิด?</p>
+          </div>
+          <div class="h-60 flex items-center justify-center">
+            <canvas id="reasonsChart"></canvas>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 2: AI CAREER ANALYTICS & RESEARCH SURVEY ==================== -->
+    <section id="ai-career-tab" class="tab-content hidden space-y-6">
+      
+      <div class="bg-gradient-to-r from-gov-slate via-gov-navy to-slate-900 text-white rounded-2xl p-6 shadow-xl border border-slate-800 relative overflow-hidden flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="max-w-4xl relative z-10 min-w-0">
+          <span class="px-3 py-1 bg-gov-gold text-slate-950 font-bold text-xs rounded-full uppercase tracking-wider mb-2 inline-block">
+            Research-Grade Survey & AI Analytics
+          </span>
+          <h2 class="text-base sm:text-lg md:text-xl lg:text-2xl font-bold text-white mb-2 whitespace-nowrap truncate sm:whitespace-nowrap">แบบสำรวจยุทธศาสตร์ภาวะสมองไหล & AI วิเคราะห์โอกาสทางอาชีพ</h2>
+          <p class="text-xs md:text-sm text-slate-300 leading-relaxed">
+            แบบสอบถามมาตรฐานรองรับทั้ง <span class="text-amber-400 font-semibold">นักเรียน ม.ปลาย</span>, <span class="text-amber-400 font-semibold">นิสิต/นักศึกษา มหาวิทยาลัย</span> และ <span class="text-amber-400 font-semibold">ผู้สำเร็จการศึกษา/คนทำงาน</span> เพื่อช่วยภาครัฐจังหวัดชุมพรวางแผนจัดสรรงบประมาณพัฒนาอาชีพ พร้อมรับผลประเมินส่วนบุคคลจาก AI
+          </p>
+        </div>
+
+        <!-- Total Respondents Live Counter Card (Right Side) -->
+        <div class="relative z-10 flex-shrink-0 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 flex items-center space-x-3 text-right shadow-lg">
+          <div class="w-12 h-12 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center text-2xl font-bold border border-amber-400/30">
+            <i class="fas fa-users"></i>
+          </div>
+          <div>
+            <span class="block text-[11px] font-semibold text-slate-300">ผู้ตอบแบบสำรวจทั้งหมด</span>
+            <span id="total-survey-counter" class="text-2xl font-black text-amber-300 tracking-tight">0 <span class="text-xs font-normal text-slate-300">คน</span></span>
+          </div>
+        </div>
+
+        <div class="absolute right-4 bottom-0 opacity-10 text-9xl text-white pointer-events-none">
+          <i class="fas fa-clipboard-list"></i>
+        </div>
+      </div>
+
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- User Comprehensive Research Form (5 cols) -->
+        <div class="lg:col-span-5 glass-card rounded-2xl p-5 h-fit relative">
+          
+          <!-- Screen Lock Overlay Guard for Unauthenticated Users -->
+          <div id="survey-lock-guard" class="hidden absolute inset-0 bg-white/90 backdrop-blur-md z-30 rounded-2xl flex flex-col items-center justify-center p-6 text-center space-y-3">
+            <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-2xl font-bold shadow-md">
+              <i class="fas fa-user-lock"></i>
+            </div>
+            <h4 class="font-bold text-slate-800 text-base">🔒 กรุณาเข้าสู่ระบบก่อนทำแบบสำรวจ</h4>
+            <p class="text-xs text-slate-500 max-w-xs leading-relaxed">
+              ระบบจำเป็นต้องให้คุณเข้าสู่ระบบเพื่อบันทึกประวัติผลวิเคราะห์ส่วนตัวจาก AI และส่งข้อมูลคุณภาพช่วยภาครัฐจัดสรรงบประมาณ
+            </p>
+            <button onclick="document.getElementById('open-auth-btn') && document.getElementById('open-auth-btn').click()" class="px-5 py-2.5 bg-gov-navy hover:bg-blue-900 text-white font-bold text-xs rounded-xl shadow-lg transition flex items-center space-x-2">
+              <i class="fas fa-sign-in-alt text-amber-400"></i>
+              <span>เข้าสู่ระบบ / สมัครสมาชิก</span>
+            </button>
+          </div>
+
+          <h3 class="text-base font-bold text-gov-slate mb-3 border-b pb-2 flex items-center justify-between">
+            <span class="flex items-center"><i class="fas fa-list-ol text-gov-navy mr-2"></i> แบบสำรวจยุทธศาสตร์ & AI วางแผนอาชีพ</span>
+          </h3>
+
+          <form id="ai-career-form" class="space-y-4 text-xs">
+            <input type="hidden" id="user-status" value="นักเรียน ม.ปลาย / ปวช.">
+
+            <!-- Role Selector Bar at top of form -->
+            <div class="space-y-2 pb-2 border-b border-slate-200">
+              <label class="block font-bold text-gov-navy text-xs">เลือกลักษณะสถานะของคุณเพื่อปรับแต่งแบบสำรวจ:</label>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="role-selector-group">
+                <button type="button" data-role="highschool" class="role-select-btn active p-3 rounded-xl border text-center font-bold transition flex items-center justify-center space-x-2 bg-gov-navy text-white border-blue-900 shadow-sm">
+                  <i class="fas fa-user-graduate text-amber-300"></i>
+                  <span class="text-xs">นักเรียน ม.ปลาย / ปวช.</span>
+                </button>
+
+                <button type="button" data-role="university" class="role-select-btn p-3 rounded-xl border text-center font-bold transition flex items-center justify-center space-x-2 bg-white text-slate-700 border-slate-200 hover:border-gov-navy hover:shadow-sm">
+                  <i class="fas fa-university text-blue-700"></i>
+                  <span class="text-xs">นักศึกษา มหาลัย / ปวส.</span>
+                </button>
+
+                <button type="button" data-role="working" class="role-select-btn p-3 rounded-xl border text-center font-bold transition flex items-center justify-center space-x-2 bg-white text-slate-700 border-slate-200 hover:border-gov-navy hover:shadow-sm">
+                  <i class="fas fa-briefcase text-amber-600"></i>
+                  <span class="text-xs">วัยทำงาน / จบ ป.ตรี</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Compact Form Sub-Tabs (Option 3) -->
+            <div class="grid grid-cols-4 gap-1 p-1 bg-slate-100/90 rounded-xl text-center text-xs font-bold border border-slate-200 shadow-inner my-3">
+              <button type="button" data-step="1" class="survey-subtab-btn active py-2 px-1 rounded-lg bg-gov-navy text-white shadow-xs transition-all duration-200 cursor-pointer flex items-center justify-center space-x-1">
+                <i class="fas fa-map-marker-alt text-amber-400 text-[11px]"></i>
+                <span class="truncate">1. ภูมิลำเนา</span>
+              </button>
+              <button type="button" data-step="2" class="survey-subtab-btn py-2 px-1 rounded-lg bg-white text-slate-700 hover:bg-slate-200 transition-all duration-200 cursor-pointer flex items-center justify-center space-x-1">
+                <i class="fas fa-graduation-cap text-amber-500 text-[11px]"></i>
+                <span class="truncate">2. การศึกษา</span>
+              </button>
+              <button type="button" data-step="3" class="survey-subtab-btn py-2 px-1 rounded-lg bg-white text-slate-700 hover:bg-slate-200 transition-all duration-200 cursor-pointer flex items-center justify-center space-x-1">
+                <i class="fas fa-coins text-amber-500 text-[11px]"></i>
+                <span class="truncate">3. รายได้</span>
+              </button>
+              <button type="button" data-step="4" class="survey-subtab-btn py-2 px-1 rounded-lg bg-white text-slate-700 hover:bg-slate-200 transition-all duration-200 cursor-pointer flex items-center justify-center space-x-1">
+                <i class="fas fa-landmark text-amber-500 text-[11px]"></i>
+                <span class="truncate">4. ภาครัฐ</span>
+              </button>
+            </div>
+
+            <!-- SECTION 1: Demographics & District Geographic (KPI 4 Mapped) -->
+            <div id="survey-step-1" class="step-block space-y-4">
+              <div class="p-3 bg-blue-50/70 rounded-xl border border-blue-100 space-y-3">
+                <span class="font-bold text-gov-navy block text-xs border-b border-blue-200 pb-1 flex items-center justify-between">
+                  <span><i class="fas fa-map-marker-alt text-gov-gold mr-1.5"></i> ส่วนที่ 1: ข้อมูลภูมิลำเนาเศรษฐกิจ (KPI 4)</span>
+                  <span class="text-[10px] text-slate-400 font-semibold">หน้า 1 จาก 4</span>
+                </span>
+
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">1.1 อำเภอภูมิลำเนาเดิมในจังหวัดชุมพร:*</label>
+                  <select id="user-origin-district" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                    <option value="อำเภอเมืองชุมพร">อำเภอเมืองชุมพร</option>
+                    <option value="อำเภอหลังสวน">อำเภอหลังสวน</option>
+                    <option value="อำเภอท่าแซะ">อำเภอท่าแซะ</option>
+                    <option value="อำเภอปะทิว">อำเภอปะทิว</option>
+                    <option value="อำเภอสวี">อำเภอสวี</option>
+                    <option value="อำเภอทุ่งตะโก">อำเภอทุ่งตะโก</option>
+                    <option value="อำเภอละแม">อำเภอละแม</option>
+                    <option value="อำเภอพะโต๊ะ">อำเภอพะโต๊ะ</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">1.2 สถานที่พำนัก / เรียน / ทำงานในปัจจุบัน:*</label>
+                  <select id="user-current-location" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                    <option value="อยู่ในจังหวัดชุมพร">พำนัก/เรียน/ทำงาน อยู่ในจังหวัดชุมพร</option>
+                    <option value="กรุงเทพฯ และปริมณฑล">กรุงเทพฯ และปริมณฑล (ย้ายถิ่น)</option>
+                    <option value="จังหวัดสุราษฎร์ธานี">จังหวัดสุราษฎร์ธานี (ศูนย์กลางภาคใต้)</option>
+                    <option value="จังหวัดชลบุรี / ระยอง">จังหวัดชลบุรี / ระยอง (พื้นที่ EEC)</option>
+                    <option value="จังหวัดภูเก็ต / สงขลา">จังหวัดภูเก็ต / สงขลา</option>
+                    <option value="ต่างจังหวัด (ภาคอื่น/ต่างประเทศ)">ต่างจังหวัด (ภาคอื่น) / ต่างประเทศ</option>
+                  </select>
+                </div>
+                <!-- Hidden Target District Sync to preserve backend AI calculation without confusing users -->
+                <input type="hidden" id="user-target-district" value="อำเภอเมืองชุมพร">
+                <div class="pt-2 flex justify-end">
+                  <button type="button" data-next-step="2" class="next-survey-step-btn px-4 py-2 bg-gov-navy hover:bg-blue-900 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1 shadow-sm cursor-pointer">
+                    <span>ถัดไป: 2. การศึกษา</span>
+                    <i class="fas fa-chevron-right text-[10px]"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- SECTION 2: Education, Degree & Tailored Skills (KPI 1 Mapped) -->
+            <div id="survey-step-2" class="step-block space-y-4 hidden">
+              <div class="p-3 bg-amber-50/70 rounded-xl border border-amber-100 space-y-3">
+                <span class="font-bold text-gov-gold block text-xs border-b border-amber-200 pb-1 flex items-center justify-between">
+                  <span><i class="fas fa-graduation-cap text-gov-navy mr-1.5"></i> ส่วนที่ 2: ระดับการศึกษาและทักษะเฉพาะทาง (KPI 1)</span>
+                  <span class="text-[10px] text-slate-400 font-semibold">หน้า 2 จาก 4</span>
+                </span>
+
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">2.1 ระดับการศึกษาสูงสุดที่กำลังศึกษาหรือสำเร็จการศึกษา (KPI 1):*</label>
+                  <select id="user-degree-level" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                    <option value="มัธยมศึกษาตอนปลาย (ม.6)">มัธยมศึกษาตอนปลาย (ม.6)</option>
+                    <option value="ประกาศนียบัตรวิชาชีพ (ปวช.)">ประกาศนียบัตรวิชาชีพ (ปวช.)</option>
+                    <option value="ประกาศนียบัตรวิชาชีพชั้นสูง (ปวส.)">ประกาศนียบัตรวิชาชีพชั้นสูง (ปวส.)</option>
+                    <option value="ปริญญาตรี (Bachelor's Degree)">ปริญญาตรี (Bachelor's Degree)</option>
+                    <option value="ปริญญาโท / ปริญญาเอก (Master/PhD)">ปริญญาโท / ปริญญาเอก (Master/PhD)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">2.2 ระดับความคุ้นเคยและการใช้เครื่องมือดิจิทัล / AI ในการทำงาน/ศึกษา:*</label>
+                  <select id="user-ai-readiness" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                    <option value="ระดับเริ่มต้น (เคยได้ยิน/ใช้ขั้นพื้นฐาน)">1) ระดับเริ่มต้น (เคยได้ยิน หรือใช้งานขั้นพื้นฐาน)</option>
+                    <option value="ใช้งานทั่วไปได้ (ใช้ค้นหาข้อมูล/ช่วยงานประจำวัน)" selected>2) ใช้งานทั่วไปได้ (ใช้ค้นหาข้อมูล, AI ช่วยงานประจำวัน)</option>
+                    <option value="ระดับชำนาญการ (ประยุกต์ใช้สร้างงาน/วิเคราะห์ข้อมูล)">3) ระดับชำนาญการ (ประยุกต์ใช้สร้างงาน, เขียนโค้ด, วิเคราะห์ข้อมูล)</option>
+                    <option value="ยังไม่มีทักษะด้านนี้ (ต้องการอบรมเริ่มต้น)">4) ยังไม่มีทักษะด้านนี้ (ต้องการคอร์สอบรมเริ่มต้น)</option>
+                  </select>
+                </div>
+
+                <!-- Role Specific Fields for Highschool -->
+                <div id="role-fields-highschool" class="space-y-3">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">2.3 แผนการเรียน / สายการศึกษาปัจจุบัน:*</label>
+                    <select id="hs-plan" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="วิทย์-คณิต">1) วิทยาศาสตร์ - คณิตศาสตร์ (วิทย์-คณิต)</option>
+                      <option value="ศิลป์-คำนวณ">2) ศิลป์ - คำนวณ</option>
+                      <option value="ศิลป์-ภาษา / สังคม">3) ศิลป์ - ภาษา / ศิลป์ - สังคม</option>
+                      <option value="สายวิชาชีพ (ปวช.)">4) สายวิชาชีพ (ปวช. เทคนิค/พาณิชย์/เกษตร)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">2.4 เป้าหมายคณะ/สาขา มหาวิทยาลัยที่สนใจเรียนต่อ:*</label>
+                    <input type="text" id="hs-target-major" placeholder="เช่น วิศวกรรมศาสตร์, คอมพิวเตอร์, การท่องเที่ยว, เกษตรยุคใหม่" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">2.5 ทักษะโดดเด่น / ความถนัดเฉพาะตัว:*</label>
+                    <input type="text" id="hs-skills" placeholder="เช่น การคำนวณ, ภาษาอังกฤษ, เขียนโค้ด, ออกแบบกราฟิก, ถ่ายภาพ" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                  </div>
+                </div>
+
+                <!-- Role Specific Fields for University -->
+                <div id="role-fields-university" class="hidden space-y-3">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">2.3 กลุ่มสาขาวิชาที่กำลังศึกษาอยู่:*</label>
+                    <select id="uni-field-category" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="เทคโนโลยี / ดิจิทัล / ไอที / วิศวกรรม">1) เทคโนโลยี / ดิจิทัล / ไอที / วิศวกรรมศาสตร์</option>
+                      <option value="เกษตรอุตสาหกรรม / นวัตกรรมอาหาร / สิ่งแวดล้อม">2) เกษตรอุตสาหกรรม / นวัตกรรมอาหาร / ประมง / สิ่งแวดล้อม</option>
+                      <option value="การบริหารจัดการ / การตลาด / การบัญชี / โลจิสติกส์">3) บริหารธุรกิจ / การตลาดดิจิทัล / บัญชี / โลจิสติกส์</option>
+                      <option value="การท่องเที่ยว / การโรงแรม / การบริการ / ภาษา">4) การท่องเที่ยว / การโรงแรม / อุตสาหกรรมบริการ / ภาษาต่างประเทศ</option>
+                      <option value="สาธารณสุข / การแพทย์ / พยาบาล / วิทยาศาสตร์สุขภาพ">5) สาธารณสุข / พยาบาล / วิทยาศาสตร์สุขภาพ</option>
+                      <option value="ครุศาสตร์ / ศึกษาศาสตร์ / รัฐศาสตร์ / นิติศาสตร์">6) ครุศาสตร์ / รัฐศาสตร์ / นิติศาสตร์ / มนุษยศาสตร์</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">2.4 ทักษะความเชี่ยวชาญ / เครื่องมือที่ถนัด (Hard & Soft Skills):*</label>
+                    <input type="text" id="uni-skills" placeholder="เช่น Data Analysis, Python, Marketing Online, ภาษาจีน, AutoCAD" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                  </div>
+                </div>
+
+                <!-- Role Specific Fields for Working -->
+                <div id="role-fields-working" class="hidden space-y-3">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">2.3 สายงาน / อุตสาหกรรมที่ทำอยู่ในปัจจุบัน:*</label>
+                    <select id="work-field-category" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="เทคโนโลยี / ดิจิทัล / ไอที / วิศวกรรม">1) เทคโนโลยี / ไอที / ซอฟต์แวร์ / วิศวกรรม</option>
+                      <option value="เกษตรอุตสาหกรรม / แปรรูป / ล้งผลไม้ส่งออก">2) เกษตรอุตสาหกรรม / แปรรูปผลไม้ / ตลาดส่งออก</option>
+                      <option value="การบริหาร / การเงิน / การตลาด / โลจิสติกส์">3) บริหารองค์กร / การตลาด / การเงิน / ขนส่งโลจิสติกส์</option>
+                      <option value="การท่องเที่ยว / การโรงแรม / ธุรกิจบริการ">4) การท่องเที่ยว / โรงแรม / ร้านอาหาร / บริการ</option>
+                      <option value="การแพทย์ / สาธารณสุข / ข้าราชการ / รัฐวิสาหกิจ">5) การแพทย์ / สาธารณสุข / ข้าราชการ / รัฐวิสาหกิจ</option>
+                      <option value="ธุรกิจส่วนตัว / ค้าขายออนไลน์ / อิสระ (Freelance)">6) ธุรกิจส่วนตัว / ค้าขายออนไลน์ / ฟรีแลนซ์</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">2.4 ทักษะความเชี่ยวชาญหลัก / ประสบการณ์ทำงาน:*</label>
+                    <input type="text" id="work-skills" placeholder="เช่น การบริหารทีม, การตลาดดิจิทัล, พัฒนาเว็บ, จัดการห่วงโซ่อุปทาน" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                  </div>
+                </div>
+
+                <div class="pt-2 flex justify-between">
+                  <button type="button" data-next-step="1" class="next-survey-step-btn px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-bold transition flex items-center space-x-1 cursor-pointer">
+                    <i class="fas fa-chevron-left text-[10px]"></i>
+                    <span>ย้อนกลับ</span>
+                  </button>
+                  <button type="button" data-next-step="3" class="next-survey-step-btn px-4 py-2 bg-gov-navy hover:bg-blue-900 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1 shadow-sm cursor-pointer">
+                    <span>ถัดไป: 3. รายได้</span>
+                    <i class="fas fa-chevron-right text-[10px]"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- SECTION 3: Income Gap & Brain Drain Factors (KPI 2 & KPI 3 Mapped) -->
+            <div id="survey-step-3" class="step-block space-y-4 hidden">
+              <div class="p-3 bg-red-50/70 rounded-xl border border-red-100 space-y-3">
+                <span class="font-bold text-gov-red block text-xs border-b border-red-200 pb-1 flex items-center justify-between">
+                  <span><i class="fas fa-plane-departure text-gov-navy mr-1.5"></i> ส่วนที่ 3: ฐานรายได้และปัจจัยสมองไหล (KPI 2 & KPI 3)</span>
+                  <span class="text-[10px] text-slate-400 font-semibold">หน้า 3 จาก 4</span>
+                </span>
+
+                <!-- Highschool Section 3 Block -->
+                <div id="step-3-hs-block" class="space-y-3">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">3.1 แนวโน้มความตั้งใจกลับมาทำงาน/ตั้งถิ่นฐานในชุมพรหลังเรียนจบ:*</label>
+                    <select id="hs-return-intent" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="ตั้งใจกลับมาทำงานในชุมพรแน่นอน 100%">1) ตั้งใจกลับมาทำงาน/ตั้งถิ่นฐานในชุมพรแน่นอน 100%</option>
+                      <option value="ลังเล ขึ้นอยู่กับตำแหน่งงานและรายได้">2) ลังเล ขึ้นอยู่กับโอกาส ตำแหน่งงาน และรายได้ในชุมพร</option>
+                      <option value="ตั้งใจไปทำงานเมืองใหญ่/กรุงเทพฯ">3) ตั้งใจไปทำงานกรุงเทพฯ / ต่างจังหวัด / ต่างประเทศ</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">3.2 ปัจจัย/ข้อกังวลหลักที่จะทำให้ตัดสินใจไม่กลับมาทำงานในชุมพร (KPI 3):*</label>
+                    <select id="hs-primary-concern" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="ไม่มีตำแหน่งงานตรงสายที่เรียนมา">1) ไม่มีตำแหน่งงานตรงกับสาขาที่เรียนมา</option>
+                      <option value="ฐานรายได้และสวัสดิการต่ำกว่าเมืองใหญ่">2) ฐานรายได้เริ่มต้นและสวัสดิการต่ำกว่าเมืองใหญ่</option>
+                      <option value="โอกาสเติบโตในสายอาชีพจำกัด">3) โอกาสเติบโตในสายงานและบริษัทขนาดใหญ่มีน้อย</option>
+                      <option value="สิ่งอำนวยความสะดวกและไลฟ์สไตล์">4) ขาดสิ่งอำนวยความสะดวก คอมมูนิตี้คนรุ่นใหม่ และไลฟ์สไตล์</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- University Section 3 Block -->
+                <div id="step-3-uni-block" class="hidden space-y-3">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">3.1 แนวโน้มความตั้งใจกลับมาทำงานในชุมพรหลังสำเร็จการศึกษา:*</label>
+                    <select id="uni-return-intent" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="ตั้งใจกลับมาทำงานในชุมพรแน่นอน 100%">1) ตั้งใจกลับมาทำงาน/ตั้งถิ่นฐานในชุมพรแน่นอน 100%</option>
+                      <option value="ลังเล ขึ้นอยู่กับตำแหน่งงานและรายได้">2) ลังเล ขึ้นอยู่กับโอกาส ตำแหน่งงาน และรายได้ในชุมพร</option>
+                      <option value="ตั้งใจทำงานกรุงเทพฯ/เมืองใหญ่ก่อน">3) ตั้งใจทำงานกรุงเทพฯ / ต่างจังหวัด / ต่างประเทศ</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">3.2 สาเหตุหลักหากตัดสินใจย้ายไปทำงานนอกจังหวัดชุมพร (KPI 3):*</label>
+                    <select id="uni-primary-reason" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="ไม่มีตำแหน่งงานตรงสายที่เรียนมา">1) ไม่มีตำแหน่งงานตรงสายที่เรียนมาในชุมพร</option>
+                      <option value="ฐานรายได้และสวัสดิการต่ำกว่าเมืองใหญ่">2) ฐานรายได้และสวัสดิการต่ำกว่ากรุงเทพฯ/เมืองใหญ่ (Income Gap)</option>
+                      <option value="โอกาสเติบโตในสายอาชีพจำกัด">3) โอกาสเติบโตในสายอาชีพและโครงสร้างบริษัทจำกัด</option>
+                      <option value="สิ่งอำนวยความสะดวกและไลฟ์สไตล์">4) ขาดสิ่งอำนวยความสะดวก ระบบขนส่ง และไลฟ์สไตล์</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">3.3 ฐานรายได้แรกเริ่มที่คาดหวังหากทำงานในชุมพร (KPI 2):*</label>
+                    <select id="uni-expected-salary" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="15,000 - 18,000 บาท/เดือน">1) 15,000 - 18,000 บาท/เดือน</option>
+                      <option value="18,001 - 22,000 บาท/เดือน" selected>2) 18,001 - 22,000 บาท/เดือน</option>
+                      <option value="22,001 - 30,000 บาท/เดือน">3) 22,001 - 30,000 บาท/เดือน</option>
+                      <option value="30,000 บาทขึ้นไป/เดือน">4) มากกว่า 30,000 บาทขึ้นไป/เดือน</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Working Section 3 Block -->
+                <div id="step-3-work-block" class="hidden space-y-3">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">3.1 ฐานรายได้ปัจจุบันของคุณต่อเดือน (KPI 2):*</label>
+                    <select id="work-current-salary" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="ต่ำกว่า 18,000 บาท/เดือน">1) ต่ำกว่า 18,000 บาท/เดือน</option>
+                      <option value="18,000 - 25,000 บาท/เดือน" selected>2) 18,000 - 25,000 บาท/เดือน</option>
+                      <option value="25,001 - 40,000 บาท/เดือน">3) 25,001 - 40,000 บาท/เดือน</option>
+                      <option value="40,001 - 60,000 บาท/เดือน">4) 40,001 - 60,000 บาท/เดือน</option>
+                      <option value="60,000 บาทขึ้นไป/เดือน">5) มากกว่า 60,000 บาทขึ้นไป/เดือน</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">3.2 ความตั้งใจ/โอกาสในการย้ายกลับมาทำงานหรือตั้งถิ่นฐานในชุมพร:*</label>
+                    <select id="work-return-intent" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="ตั้งใจย้ายกลับมาทำงานในชุมพรแน่นอน">1) ตั้งใจย้ายกลับมาทำงาน/ประกอบธุรกิจในชุมพร</option>
+                      <option value="สนใจย้ายกลับ หากมีตำแหน่งงานหรือธุรกิจรองรับ">2) สนใจย้ายกลับ หากมีตำแหน่งงานตรงสายหรือรายได้ที่คุ้มค่า</option>
+                      <option value="ยังไม่มีแผนย้ายกลับชุมพร">3) ยังไม่มีแผนย้ายกลับชุมพรในระยะเวลาอันใกล้</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">3.3 สาเหตุหลักที่ทำให้ย้ายไปทำงานนอกพื้นที่จังหวัดชุมพร (KPI 3):*</label>
+                    <select id="work-primary-reason" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="ฐานรายได้และสวัสดิการต่ำกว่าเมืองใหญ่">1) ฐานรายได้และสวัสดิการต่ำกว่าเมืองใหญ่ (Income Gap)</option>
+                      <option value="ไม่มีตำแหน่งงานตรงสายที่เรียนมา">2) ไม่มีตำแหน่งงานตรงกับสายอาชีพและทักษะในชุมพร</option>
+                      <option value="โอกาสเติบโตในสายอาชีพจำกัด">3) โอกาสเติบโตในตำแหน่งบริหาร/วิชาชีพขั้นสูงจำกัด</option>
+                      <option value="สิ่งอำนวยความสะดวกและไลฟ์สไตล์">4) สิ่งอำนวยความสะดวกและสภาพแวดล้อมการทำงาน</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">3.4 ฐานรายได้ขั้นต่ำที่ยอมรับได้หากย้ายกลับมาทำงานที่ชุมพร (KPI 2):*</label>
+                    <select id="work-expected-salary" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="20,000 - 25,000 บาท/เดือน">1) 20,000 - 25,000 บาท/เดือน</option>
+                      <option value="25,001 - 35,000 บาท/เดือน" selected>2) 25,001 - 35,000 บาท/เดือน</option>
+                      <option value="35,001 - 50,000 บาท/เดือน">3) 35,001 - 50,000 บาท/เดือน</option>
+                      <option value="50,000 บาทขึ้นไป/เดือน">4) มากกว่า 50,000 บาทขึ้นไป/เดือน</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Universal Section 3 Strategic Fields (Items 2 & 3) -->
+                <div class="pt-2 border-t border-red-200 space-y-3">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">3.5 ปัจจัยด้านครอบครัวและภาระที่อยู่อาศัยในชุมพร:*</label>
+                    <select id="user-family-factor" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="มีภาระดูแลพ่อแม่/ผู้สูงอายุในชุมพร">1) มีภาระดูแลพ่อแม่ / ผู้สูงอายุในชุมพร</option>
+                      <option value="มีบ้าน/ที่ดินของครอบครัวพร้อมอยู่อาศัย" selected>2) มีบ้าน / ที่ดินของครอบครัวพร้อมอยู่อาศัยในชุมพร</option>
+                      <option value="ไม่มีภาระครอบครัวในพื้นที่">3) อิสระ ไม่มีภาระครอบครัวผูกมัดในพื้นที่</option>
+                      <option value="ครอบครัวย้ายไปตั้งถิ่นฐานเมืองใหญ่แล้ว">4) ครอบครัวย้ายไปตั้งถิ่นฐานนอกจังหวัดชุมพรแล้ว</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">3.6 เงื่อนไข "จุดเปลี่ยน" สำคัญที่สุดที่จะทำให้ตัดสินใจย้ายกลับมาทำงานในชุมพรทันที:*</label>
+                    <select id="user-tipping-point" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="มีตำแหน่งงานตรงสายเงินเดือน 20,000+ บาท" selected>1) มีตำแหน่งงานตรงสายในชุมพรที่รายได้เริ่มต้น 20,000+ บาท/เดือน</option>
+                      <option value="มีบริษัทเปิดรับ Remote Work ทำงานจากชุมพร">2) มีโอกาสทำ Remote Work / WFH จากชุมพรให้บริษัทเมืองใหญ่หรือต่างประเทศ</option>
+                      <option value="มีทุนสนับสนุนตั้งตัว/สร้างธุรกิจ Startup 100k+">3) มีทุนสนับสนุนและศูนย์บ่มเพาะสร้างธุรกิจส่วนตัว / Startup ในพื้นที่</option>
+                      <option value="มี Co-working Space และอินเทอร์เน็ตความเร็วสูง">4) มี Co-working Space และโครงสร้างพื้นฐานดิจิทัล/อินเทอร์เน็ตความเร็วสูงระดับสากล</option>
+                      <option value="มีบริษัทเอกชนเมืองใหญ่มาเปิดออฟฟิศสาขาในชุมพร">5) มีบริษัทเอกชนเมืองใหญ่ / บริษัทข้ามชาติมาเปิดออฟฟิศสาขาหรือศูนย์วิจัยในชุมพร</option>
+                      <option value="มีสวัสดิการช่วยเรื่องที่อยู่อาศัย/เงินกู้ตั้งถิ่นฐานดอกเบี้ยต่ำ">6) มีสวัสดิการช่วยเรื่องที่อยู่อาศัย / ค่าเดินทาง / เงินกู้ตั้งถิ่นฐานดอกเบี้ยต่ำสำหรับผู้ย้ายกลับบ้านเกิด</option>
+                      <option value="มีพื้นที่ Co-Creating Space และเครือข่ายคนรุ่นใหม่">7) มีพื้นที่ Co-Creating Space และเครือข่ายสังคมคนรุ่นใหม่ (Young Professional Hub) ในท้องถิ่น</option>
+                      <option value="มีระบบล้งดิจิทัลและแพลตฟอร์มการค้าออนไลน์ส่งออก">8) มีระบบล้งดิจิทัลและแพลตฟอร์มการค้าออนไลน์ช่วยส่งออกสินค้าเกษตร/แปรรูปตรงสู่ต่างประเทศ</option>
+                      <option value="มีโครงการจับคู่คู่ค้าธุรกิจและคูปองนวัตกรรม">9) มีโครงการจับคู่คู่ค้าธุรกิจ (Business Matching) และคูปองสนับสนุนนวัตกรรม (Innovation Voucher)</option>
+                      <option value="มีตำแหน่งงานข้าราชการ/รัฐวิสาหกิจรับบรรจุเพิ่มในพื้นที่">10) มีตำแหน่งงานข้าราชการ / รัฐวิสาหกิจ / บุคลากรทางการศึกษาเปิดรับบรรจุเพิ่มในภูมิลำเนา</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="pt-2 flex justify-between">
+                  <button type="button" data-next-step="2" class="next-survey-step-btn px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-bold transition flex items-center space-x-1 cursor-pointer">
+                    <i class="fas fa-chevron-left text-[10px]"></i>
+                    <span>ย้อนกลับ</span>
+                  </button>
+                  <button type="button" data-next-step="4" class="next-survey-step-btn px-4 py-2 bg-gov-navy hover:bg-blue-900 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1 shadow-sm cursor-pointer">
+                    <span>ถัดไป: 4. ภาครัฐ</span>
+                    <i class="fas fa-chevron-right text-[10px]"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- SECTION 4: Work Model Preferences, Gov Support & AI Run -->
+            <div id="survey-step-4" class="step-block space-y-4 hidden">
+              <div class="p-3 bg-emerald-50/70 rounded-xl border border-emerald-100 space-y-3">
+                <span class="font-bold text-emerald-800 block text-xs border-b border-emerald-200 pb-1 flex items-center justify-between">
+                  <span><i class="fas fa-hand-holding-heart text-gov-navy mr-1.5"></i> ส่วนที่ 4: รูปแบบงานและสิ่งที่อยากให้ภาครัฐสนับสนุน (Gov Support)</span>
+                  <span class="text-[10px] text-slate-400 font-semibold">หน้า 4 จาก 4</span>
+                </span>
+
+                <!-- University Work Model -->
+                <div id="step-4-uni-model" class="hidden">
+                  <label class="block font-semibold text-slate-700 mb-1">4.1 รูปแบบงานแรกที่สนใจทำหลังจบ:*</label>
+                  <select id="uni-work-model" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium">
+                    <option value="งานประจำบริษัทเอกชนในชุมพร">1) งานประจำบริษัทเอกชน / หน่วยงานในชุมพร</option>
+                    <option value="Remote Work / Work From Home">2) Remote Work / WFH จากชุมพร ให้บริษัทต่างจังหวัด</option>
+                    <option value="ทำธุรกิจส่วนตัว / Startup">3) ทำธุรกิจส่วนตัว / ค้าขายออนไลน์ / Startup</option>
+                    <option value="เกษตรอุตสาหกรรม Smart Farmer">4) เกษตรอุตสาหกรรมยุคใหม่ / Smart Farmer</option>
+                  </select>
+                </div>
+
+                <!-- Highschool Gov Support -->
+                <div id="step-4-hs-gov" class="space-y-3">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">4.1 สิ่งที่อยากให้จังหวัดชุมพรสนับสนุนมากที่สุด:*</label>
+                    <select id="hs-gov-support" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="เวที Job Matching จับคู่ตำแหน่งงานเอกชนในพื้นที่">1) เวที Job Matching จับคู่ตำแหน่งงานเอกชนตรงสายในพื้นที่</option>
+                      <option value="ทุนการศึกษาและทุนวิจัยผูกพันพื้นที่" selected>2) ทุนการศึกษาและทุนวิจัยผูกพันพื้นที่ (รับราชการ/ทำงานชุมพร)</option>
+                      <option value="ศูนย์บ่มเพาะ Startup และเงินทุนตั้งตัวทำธุรกิจ">3) ศูนย์บ่มเพาะ Startup & ทุนตั้งตัวสร้างธุรกิจ 100,000+ บาท</option>
+                      <option value="ยกระดับเกษตรอุตสาหกรรมยุคใหม่ Smart Farmer">4) โครงการยกระดับเกษตรอุตสาหกรรมยุคใหม่ (Smart Farmer & ล้งดิจิทัล)</option>
+                      <option value="โครงสร้างพื้นฐานดิจิทัลและ Co-working Space">5) โครงสร้างพื้นฐานดิจิทัล & Co-working Space ดึง Remote Workers</option>
+                      <option value="คอร์ส Upskill/Reskill ทักษะแห่งอนาคตฟรี">6) คอร์ส Upskill/Reskill ทักษะแห่งอนาคตฟรี (AI, ดิจิทัล, ภาษา)</option>
+                      <option value="มาตรการสวัสดิการและส่วนลดที่อยู่อาศัย">7) มาตรการสวัสดิการและส่วนลดที่อยู่อาศัยสำหรับคนย้ายกลับบ้าน</option>
+                      <option value="พื้นที่สร้างสรรค์และคอมมูนิตี้คนรุ่นใหม่">8) พื้นที่สร้างสรรค์และคอมมูนิตี้คนรุ่นใหม่ (Creative Space & Event)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- University Gov Support -->
+                <div id="step-4-uni-gov" class="hidden space-y-3">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">4.2 สิ่งที่อยากให้ภาครัฐจังหวัดชุมพรสนับสนุนมากที่สุด:*</label>
+                    <select id="uni-gov-support" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="เวที Job Matching จับคู่ตำแหน่งงานเอกชนในพื้นที่" selected>1) เวที Job Matching จับคู่ตำแหน่งงานเอกชนตรงสายในพื้นที่</option>
+                      <option value="ทุนการศึกษาและทุนวิจัยผูกพันพื้นที่">2) ทุนการศึกษาและทุนวิจัยผูกพันพื้นที่ (รับราชการ/ทำงานชุมพร)</option>
+                      <option value="ศูนย์บ่มเพาะ Startup และเงินทุนตั้งตัวทำธุรกิจ">3) ศูนย์บ่มเพาะ Startup & ทุนตั้งตัวสร้างธุรกิจ 100,000+ บาท</option>
+                      <option value="ยกระดับเกษตรอุตสาหกรรมยุคใหม่ Smart Farmer">4) โครงการยกระดับเกษตรอุตสาหกรรมยุคใหม่ (Smart Farmer & ล้งดิจิทัล)</option>
+                      <option value="โครงสร้างพื้นฐานดิจิทัลและ Co-working Space">5) โครงสร้างพื้นฐานดิจิทัล & Co-working Space ดึง Remote Workers</option>
+                      <option value="คอร์ส Upskill/Reskill ทักษะแห่งอนาคตฟรี">6) คอร์ส Upskill/Reskill ทักษะแห่งอนาคตฟรี (AI, ดิจิทัล, ภาษา)</option>
+                      <option value="มาตรการสวัสดิการและส่วนลดที่อยู่อาศัย">7) มาตรการสวัสดิการและส่วนลดที่อยู่อาศัยสำหรับคนย้ายกลับบ้าน</option>
+                      <option value="พื้นที่สร้างสรรค์และคอมมูนิตี้คนรุ่นใหม่">8) พื้นที่สร้างสรรค์และคอมมูนิตี้คนรุ่นใหม่ (Creative Space & Event)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Working Gov Support -->
+                <div id="step-4-work-gov" class="hidden space-y-3">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">4.1 สิ่งที่อยากให้ภาครัฐจังหวัดชุมพรสนับสนุนมากที่สุด:*</label>
+                    <select id="work-gov-support" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                      <option value="ศูนย์บ่มเพาะ Startup และเงินทุนตั้งตัวทำธุรกิจ" selected>1) ศูนย์บ่มเพาะ Startup & ทุนตั้งตัวสร้างธุรกิจ 100,000+ บาท</option>
+                      <option value="เวที Job Matching จับคู่ตำแหน่งงานเอกชนในพื้นที่">2) เวที Job Matching จับคู่ตำแหน่งงานเอกชนตรงสายในพื้นที่</option>
+                      <option value="ทุนการศึกษาและทุนวิจัยผูกพันพื้นที่">3) ทุนการศึกษาและทุนวิจัยผูกพันพื้นที่ (รับราชการ/ทำงานชุมพร)</option>
+                      <option value="ยกระดับเกษตรอุตสาหกรรมยุคใหม่ Smart Farmer">4) โครงการยกระดับเกษตรอุตสาหกรรมยุคใหม่ (Smart Farmer & ล้งดิจิทัล)</option>
+                      <option value="โครงสร้างพื้นฐานดิจิทัลและ Co-working Space">5) โครงสร้างพื้นฐานดิจิทัล & Co-working Space ดึง Remote Workers</option>
+                      <option value="คอร์ส Upskill/Reskill ทักษะแห่งอนาคตฟรี">6) คอร์ส Upskill/Reskill ทักษะแห่งอนาคตฟรี (AI, ดิจิทัล, ภาษา)</option>
+                      <option value="มาตรการสวัสดิการและส่วนลดที่อยู่อาศัย">7) มาตรการสวัสดิการและส่วนลดที่อยู่อาศัยสำหรับคนย้ายกลับบ้าน</option>
+                      <option value="พื้นที่สร้างสรรค์และคอมมูนิตี้คนรุ่นใหม่">8) พื้นที่สร้างสรรค์และคอมมูนิตี้คนรุ่นใหม่ (Creative Space & Event)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Universal Section 4 Barrier Field (Item 4) -->
+                <div class="pt-2 border-t border-emerald-200">
+                  <label class="block font-semibold text-slate-700 mb-1">4.3 อุปสรรคเชิงโครงสร้างพื้นฐาน/สิ่งอำนวยความสะดวกในพื้นที่ที่กระทบชีวิตและการทำงานมากที่สุด:*</label>
+                  <select id="user-local-barrier" class="w-full bg-white border border-slate-300 rounded-lg p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                    <option value="ระบบขนส่งสาธารณะและการเดินทาง" selected>1) ระบบขนส่งสาธารณะและการเดินทางระหว่างอำเภอ/จังหวัด</option>
+                    <option value="สัญญาณอินเทอร์เน็ตความเร็วสูงและระบบไฟฟ้า">2) สัญญาณอินเทอร์เน็ตความเร็วสูงและระบบไฟฟ้า (ไฟตก/ไฟดับบ่อย)</option>
+                    <option value="สถานพยาบาลและบริการทางการแพทย์เฉพาะทาง">3) สถานพยาบาลและบริการทางการแพทย์เฉพาะทาง</option>
+                    <option value="ขาดพื้นที่คอมมูนิตี้คนรุ่นใหม่/Co-working Space">4) ขาดพื้นที่คอมมูนิตี้คนรุ่นใหม่ / Co-working Space ที่ได้มาตรฐาน</option>
+                    <option value="สิ่งอำนวยความสะดวกและสถานที่ไลฟ์สไตล์">5) สิ่งอำนวยความสะดวกและสถานที่ไลฟ์สไตล์ (ห้าง/ร้านอาหาร/คาเฟ่)</option>
+                    <option value="ปัญหาการจัดการสิ่งแวดล้อม ขยะ และมลพิษ">6) ปัญหาการจัดการสิ่งแวดล้อม ขยะท่องเที่ยว และมลพิษ</option>
+                    <option value="สถาบันการศึกษาและศูนย์ฝึกทักษะเฉพาะทาง">7) สถาบันการศึกษาและศูนย์ฝึกทักษะเฉพาะทางขั้นสูง</option>
+                    <option value="ความปลอดภัยและระบบสาธารณูปโภคพื้นฐาน">8) ความปลอดภัยและระบบสาธารณูปโภคพื้นฐาน (ไฟทาง/น้ำประปา/CCTV)</option>
+                  </select>
+                </div>
+
+                <div class="pt-2 flex justify-between items-center">
+                  <button type="button" data-next-step="3" class="next-survey-step-btn px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-bold transition flex items-center space-x-1 cursor-pointer">
+                    <i class="fas fa-chevron-left text-[10px]"></i>
+                    <span>ย้อนกลับ: 3. รายได้</span>
+                  </button>
+                </div>
+
+                <!-- Compact Submit Button inside Step 4 only -->
+                <div id="ai-submit-container" class="pt-3">
+                  <button type="submit" id="ai-submit-btn" class="w-full py-2.5 px-4 btn-ai-glow text-white font-bold rounded-xl transition-all duration-300 flex items-center justify-between cursor-pointer border border-amber-400/50 group relative overflow-hidden shadow-md">
+                    
+                    <!-- Shimmer light reflection effect on hover -->
+                    <span class="absolute inset-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/20 to-transparent -skew-x-12 -translate-x-full group-hover:translate-x-[300%] transition-transform duration-1000 ease-out pointer-events-none"></span>
+
+                    <!-- Left: Wand Icon & Text -->
+                    <div class="flex items-center space-x-2.5 z-10">
+                      <div class="w-7 h-7 rounded-lg bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-amber-300 text-xs group-hover:rotate-12 group-hover:scale-110 transition-all duration-300 shrink-0">
+                        <i class="fas fa-wand-magic-sparkles"></i>
+                      </div>
+                      <span class="text-xs sm:text-sm font-extrabold text-white tracking-wide group-hover:text-amber-200 transition-colors">
+                        ส่งแบบสำรวจ & ประมวลผลด้วย AI
+                      </span>
+                    </div>
+
+                    <!-- Right: Badge & Arrow -->
+                    <div class="flex items-center space-x-1.5 z-10 shrink-0">
+                      <span class="px-2 py-0.5 rounded-md bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow-xs border border-amber-300">
+                        AI 2.0
+                      </span>
+                      <div class="w-6 h-6 rounded-lg bg-white/10 group-hover:bg-amber-400 group-hover:text-slate-950 text-white flex items-center justify-center text-[10px] transition-all duration-300 border border-white/10">
+                        <i class="fas fa-arrow-right group-hover:translate-x-0.5 transition-transform"></i>
+                      </div>
+                    </div>
+
+                  </button>
+                </div>
+
+              </div>
+            </div>
+
+          </form>
+        </div>
+
+        <!-- AI Output Panel (7 cols - Scrollable Content) -->
+        <div class="lg:col-span-7 glass-card rounded-2xl p-5 flex flex-col max-h-[820px]">
+          
+          <!-- Sub-Tab Header Bar -->
+          <div class="flex flex-wrap items-center justify-between border-b pb-2 mb-4 gap-2 flex-shrink-0">
+            <div class="flex items-center space-x-1.5 p-1 bg-slate-100 rounded-xl text-xs font-bold border border-slate-200 shadow-inner">
+              <button type="button" id="ai-view-btn-current" class="ai-view-toggle-btn active py-1.5 px-3 rounded-lg bg-gov-navy text-white shadow-xs transition flex items-center space-x-1.5 cursor-pointer">
+                <i class="fas fa-wand-magic-sparkles text-amber-300"></i>
+                <span>ผลวิเคราะห์ล่าสุด</span>
+              </button>
+              <button type="button" id="ai-view-btn-history" class="ai-view-toggle-btn py-1.5 px-3 rounded-lg bg-transparent text-slate-600 hover:text-gov-navy transition flex items-center space-x-1.5 cursor-pointer">
+                <i class="fas fa-history text-amber-500"></i>
+                <span>ประวัติของฉัน</span>
+                <span id="user-history-count-badge" class="px-1.5 py-0.2 bg-amber-100 text-amber-900 text-[10px] rounded-full font-bold">0</span>
+              </button>
+            </div>
+            <span class="text-[11px] text-slate-400 font-normal hidden sm:inline-block">
+              <i class="fas fa-sparkles text-amber-500 mr-1"></i>ประมวลผลด้วย AI
+            </span>
+          </div>
+
+          <!-- Loading Indicator -->
+          <div id="ai-loading" class="hidden py-20 text-center space-y-4 flex-1">
+            <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-gov-navy border-t-transparent"></div>
+            <p class="text-sm font-semibold text-gov-slate">ระบบ AI กำลังวิเคราะห์ข้อมูลวิจัยโครงสร้างเศรษฐกิจชุมพรและจับคู่ทักษะของคุณ...</p>
+            <p class="text-xs text-slate-400">กรุณารอสักครู่ (ประมาณ 3-5 วินาที)</p>
+          </div>
+
+          <!-- Scrollable Output Container -->
+          <div id="ai-results" class="flex-1 overflow-y-auto pr-2">
+            <div id="ai-results-content" class="h-full flex flex-col items-center justify-center text-center p-8 text-slate-400 space-y-3">
+              <div class="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-300 text-2xl">
+                <i class="fas fa-lightbulb"></i>
+              </div>
+              <h4 class="font-bold text-slate-600">พร้อมประมวลผลแบบสำรวจวิจัย</h4>
+              <p class="text-xs max-w-md">กรอกแบบสอบถามทั้ง 4 ส่วนฝั่งซ้ายมือแล้วกดปุ่ม "ส่งแบบสำรวจ & ประมวลผลด้วย AI" เพื่อรับผลวิเคราะห์</p>
+            </div>
+          </div>
+
+          <!-- Scrollable Personal History View Container (Hidden by default) -->
+          <div id="ai-user-history-view" class="hidden flex-1 overflow-y-auto pr-2 space-y-3">
+            <div id="ai-user-history-list" class="space-y-3">
+              <!-- Populated dynamically by JavaScript -->
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Live Chat Activity Stream Feed for Survey Respondents -->
+      <div class="glass-card rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-3 border-b border-slate-200/80 pb-2.5">
+          <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center">
+            <i class="fas fa-comments text-amber-500 mr-2 text-sm animate-bounce"></i> 
+            <span>กิจกรรมผู้ตอบแบบสำรวจสด (Live Chat Stream)</span>
+          </h4>
+          <span class="px-2.5 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] rounded-full font-bold border border-emerald-200 flex items-center space-x-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Realtime Active</span>
+          </span>
+        </div>
+        <div id="recent-surveys-list" class="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+          <!-- Populated dynamically as chat bubbles by JavaScript -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 3: POLICY & GOVERNMENT ==================== -->
+    <section id="policy-tab" class="tab-content hidden space-y-6">
+      
+      <!-- Access Control Wall (Hidden when authorized) -->
+      <div id="gov-access-wall" class="glass-card rounded-2xl p-8 text-center max-w-2xl mx-auto my-12 space-y-4">
+        <div class="w-16 h-16 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-2xl">
+          <i class="fas fa-lock"></i>
+        </div>
+        <h3 class="text-xl font-bold text-gov-slate">พื้นที่สำหรับภาครัฐและผู้บริหารเท่านั้น</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          หน้านี้จำกัดสิทธิ์เฉพาะเจ้าหน้าที่ภาครัฐและผู้บริหารจังหวัดชุมพรที่ได้รับอนุญาตเท่านั้น (Role: <span class="font-bold text-gov-navy">gov</span> หรือ <span class="font-bold text-gov-gold">admin</span>)
+        </p>
+        <div class="pt-2">
+          <button id="gov-wall-login-btn" onclick="window.handleLogin && window.handleLogin()" class="px-6 py-3 bg-gov-navy hover:bg-blue-900 text-white font-bold text-xs rounded-xl shadow transition">
+            <i class="fab fa-google mr-2"></i> เข้าสู่ระบบด้วย Google บัญชีเจ้าหน้าที่
+          </button>
+        </div>
+      </div>
+
+      <!-- Government Authorized Panel Container (Hidden by default) -->
+      <div id="gov-authorized-panel" class="hidden space-y-6">
+        
+        <div class="bg-gov-navy text-white rounded-2xl p-6 shadow-xl border border-blue-900 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center space-x-2 mb-2">
+              <span class="px-3 py-1 bg-amber-500 text-slate-950 font-bold text-xs rounded uppercase tracking-wider">
+                Authorized Executive Panel
+              </span>
+              <span id="gov-user-role-tag" class="px-2 py-0.5 bg-blue-800 text-blue-200 text-xs rounded font-semibold"></span>
+            </div>
+            <h2 class="text-2xl font-bold text-white">ระบบจัดสรรงบประมาณพัฒนาจังหวัดและลดความเหลื่อมล้ำ</h2>
+            <p class="text-xs text-slate-200 mt-1">ช่วยผู้บริหารติดตามพื้นที่ขาดแคลนโอกาส วางแผนลดการกระจุกตัวของงบประมาณ และป้อนข้อมูลตำแหน่งงาน/งบประมาณ</p>
+          </div>
+          <div class="text-right">
+            <span class="text-3xl font-bold text-gov-gold">8 อำเภอ</span>
+            <span class="block text-[11px] text-slate-300">พื้นที่เป้าหมายการยกระดับ</span>
+          </div>
+        </div>
+
+        <!-- Sub Tabs for Gov Users -->
+        <div class="flex items-center justify-between border-b border-slate-200 overflow-x-auto pb-1">
+          <div class="flex space-x-4 text-xs font-bold whitespace-nowrap">
+            <button id="gov-subtab-query-btn" class="py-2 px-3 text-gov-navy border-b-2 border-gov-navy whitespace-nowrap">
+              <i class="fas fa-brain mr-1"></i> วิเคราะห์จัดสรรงบฯ AI
+            </button>
+            <button id="gov-subtab-budget-btn" class="py-2 px-3 text-slate-500 hover:text-gov-navy whitespace-nowrap">
+              <i class="fas fa-coins mr-1"></i> ป้อนข้อมูลงบประมาณจังหวัด
+            </button>
+            <button id="gov-subtab-job-btn" class="py-2 px-3 text-slate-500 hover:text-gov-navy whitespace-nowrap">
+              <i class="fas fa-briefcase mr-1"></i> ป้อนตำแหน่งงานว่างในชุมพร
+            </button>
+            <button id="gov-subtab-stats-btn" class="py-2 px-3 text-slate-500 hover:text-gov-navy whitespace-nowrap">
+              <i class="fas fa-sliders-h mr-1"></i> ป้อนสถิติจังหวัด & 5 กลุ่มอาชีพ
+            </button>
+          </div>
+          <button onclick="window.handleSeedFirebase && window.handleSeedFirebase()" class="hidden sm:flex px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold transition items-center shadow-sm whitespace-nowrap ml-2">
+            <i class="fas fa-cloud-upload-alt mr-1.5"></i> นำเข้าข้อมูลเริ่มต้นเข้า Firebase
+          </button>
+        </div>
+
+        <!-- Subtab 1: AI Policy Query -->
+        <div id="gov-subtab-query-content" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="space-y-6">
+            <!-- Query Form Card -->
+            <div class="glass-card rounded-2xl p-5">
+              <h3 class="text-base font-bold text-gov-slate mb-3 border-b pb-2 flex items-center">
+                <i class="fas fa-sliders-h text-gov-gold mr-2"></i> วิเคราะห์ข้อเสนอจัดสรรงบประมาณ
+              </h3>
+
+              <form id="policy-form" class="space-y-4">
+                <div>
+                  <div class="flex justify-between items-center mb-1.5">
+                    <label class="block text-xs font-semibold text-slate-700">พิมพ์คำถามนโยบาย/โจทย์การพัฒนา:</label>
+                    <button type="button" id="copy-sample-policy-btn" class="text-[10px] text-gov-navy font-bold hover:underline flex items-center bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                      <i class="fas fa-copy text-amber-500 mr-1"></i>คัดลอกตัวอย่างคำถาม
+                    </button>
+                  </div>
+                  <textarea id="policy-query" rows="5" placeholder="ตัวอย่าง: ต้องการลดภาวะสมองไหลในอำเภอพะโต๊ะและละแม ควรจัดสรรงบประมาณส่งเสริมทักษะและยุทธศาสตร์ใดเพื่อให้เยาวชนมีงานทำในพื้นที่?" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-xs focus:ring-2 focus:ring-gov-navy focus:outline-none" required></textarea>
+                </div>
+
+                <button type="submit" id="policy-submit-btn" class="w-full py-3 bg-gov-slate hover:bg-slate-900 text-white font-bold rounded-xl text-xs shadow transition flex items-center justify-center space-x-2">
+                  <i class="fas fa-brain text-amber-400"></i>
+                  <span>วิเคราะห์ข้อเสนอนโยบายด้วย AI</span>
+                </button>
+              </form>
+            </div>
+
+            <!-- Policy Analysis History Logs Card -->
+            <div class="glass-card rounded-2xl p-5">
+              <div class="flex justify-between items-center border-b pb-2 mb-3">
+                <h3 class="text-xs font-bold text-gov-slate flex items-center">
+                  <i class="fas fa-history text-gov-navy mr-2"></i> ประวัติการวิเคราะห์นโยบาย AI
+                </h3>
+                <span id="policy-history-count" class="px-2 py-0.5 bg-blue-50 text-blue-900 text-[10px] font-bold rounded-full border border-blue-200">
+                  0 รายการ
+                </span>
+              </div>
+              <div id="policy-history-list" class="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+                <p class="text-xs text-slate-400 italic text-center py-4">ยังไม่มีประวัติการวิเคราะห์นโยบาย</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-2 glass-card rounded-2xl p-5">
+            <h3 class="text-base font-bold text-gov-slate mb-4 border-b pb-2">
+              <i class="fas fa-file-contract text-gov-navy mr-2"></i> ข้อเสนอแนะเชิงยุทธศาสตร์และการจัดสรรงบประมาณตรงจุด
+            </h3>
+
+            <div id="policy-loading" class="hidden py-12 text-center">
+              <div class="inline-block animate-spin rounded-full h-10 w-10 border-4 border-gov-gold border-t-transparent"></div>
+              <p class="text-xs text-slate-500 mt-2">กำลังประมวลผลโมเดลจัดสรรงบประมาณเชิงพื้นที่...</p>
+            </div>
+
+            <div id="policy-results">
+              <div id="policy-results-content" class="py-12 text-center text-slate-400">
+                <i class="fas fa-landmark text-4xl mb-2 text-slate-300"></i>
+                <p class="text-xs">กดปุ่ม "วิเคราะห์ข้อเสนอนโยบายด้วย AI" เพื่อดูยุทธศาสตร์จัดสรรงบประมาณ</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subtab 2: Manage Provincial Budgets -->
+        <div id="gov-subtab-budget-content" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="glass-card rounded-2xl p-5">
+            <h3 class="text-base font-bold text-gov-slate mb-3 border-b pb-2">
+              <i class="fas fa-plus-circle text-gov-gold mr-2"></i> ป้อนรายการงบประมาณพัฒนาจังหวัด
+            </h3>
+            <form id="admin-budget-form" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">ประเด็นยุทธศาสตร์พัฒนาจังหวัด:</label>
+                <select id="budget-strategy" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs focus:ring-2 focus:ring-gov-navy">
+                  <option value="ยุทธศาสตร์การสร้างมูลค่าเพิ่มภาคเกษตรและเกษตรอุตสาหกรรม">1. ภาคเกษตรและเกษตรอุตสาหกรรมแปรรูป</option>
+                  <option value="ยุทธศาสตร์การส่งเสริมการท่องเที่ยวเชิงนิเวศและวัฒนธรรมยั่งยืน">2. การท่องเที่ยวเชิงนิเวศและวัฒนธรรม</option>
+                  <option value="ยุทธศาสตร์การพัฒนาทักษะแรงงาน เทคโนโลยี และเศรษฐกิจใหม่">3. ทักษะแรงงาน ดิจิทัล และ New Economy</option>
+                  <option value="ยุทธศาสตร์การพัฒนาโครงสร้างพื้นฐานและลดความเหลื่อมล้ำเชิงพื้นที่">4. โครงสร้างพื้นฐานและลดความเหลื่อมล้ำ</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อโครงการ / แผนงาน:</label>
+                <input type="text" id="budget-title" placeholder="เช่น โครงการศูนย์ฝึกอบรมสมาร์ตฟาร์มมิ่งกาแฟพะโต๊ะ" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs" required>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">จำนวนงบประมาณ (บาท):</label>
+                <input type="number" id="budget-amount" placeholder="เช่น 2500000" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs" required>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">อำเภอเป้าหมาย:</label>
+                <select id="budget-district" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs">
+                  <option value="ทุกอำเภอในจังหวัดชุมพร">ทุกอำเภอในจังหวัดชุมพร</option>
+                  <option value="อำเภอเมืองชุมพร">อำเภอเมืองชุมพร</option>
+                  <option value="อำเภอหลังสวน">อำเภอหลังสวน</option>
+                  <option value="อำเภอท่าแซะ">อำเภอท่าแซะ</option>
+                  <option value="อำเภอปะทิว">อำเภอปะทิว</option>
+                  <option value="อำเภอสวี">อำเภอสวี</option>
+                  <option value="อำเภอทุ่งตะโก">อำเภอทุ่งตะโก</option>
+                  <option value="อำเภอละแม">อำเภอละแม</option>
+                  <option value="อำเภอพะโต๊ะ">อำเภอพะโต๊ะ</option>
+                </select>
+              </div>
+              <button type="submit" class="w-full py-2.5 bg-gov-navy text-white font-bold rounded-lg text-xs hover:bg-blue-900 transition">
+                <i class="fas fa-save mr-1"></i> บันทึกข้อมูลงบประมาณ
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-2 glass-card rounded-2xl p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b pb-2.5 mb-3 gap-2">
+              <h3 class="text-base font-bold text-gov-slate">
+                <i class="fas fa-list text-gov-navy mr-2"></i> รายการงบประมาณในระบบ (Dynamic Firestore)
+              </h3>
+              <div id="admin-budget-total-badge" class="px-3 py-1 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 text-xs font-bold whitespace-nowrap flex items-center space-x-1.5 shadow-xs">
+                <i class="fas fa-coins text-gov-gold"></i>
+                <span>งบรวมในระบบ:</span>
+                <span id="admin-budget-total-val" class="text-gov-navy text-sm font-extrabold">0 ฿</span>
+              </div>
+            </div>
+            <div id="budget-list-container" class="space-y-2 max-h-[400px] overflow-y-auto pr-1">
+              <!-- Populated by JavaScript -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Subtab 3: Manage Job Openings -->
+        <div id="gov-subtab-job-content" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="glass-card rounded-2xl p-5">
+            <h3 class="text-base font-bold text-gov-slate mb-3 border-b pb-2">
+              <i class="fas fa-plus-circle text-gov-gold mr-2"></i> ป้อนข้อมูลตำแหน่งงานที่เปิดรับ
+            </h3>
+            <form id="admin-job-form" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อตำแหน่งงาน:</label>
+                <input type="text" id="job-title" placeholder="เช่น นักวิเคราะห์ข้อมูลการตลาดผลไม้ส่งออก" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs" required>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">บริษัท / หน่วยงานที่เปิดรับ:</label>
+                <input type="text" id="job-company" placeholder="เช่น บริษัท ชุมพร อกริเทค จำกัด" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs" required>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">อำเภอที่ปฏิบัติงาน:</label>
+                <select id="job-district" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs">
+                  <option value="อำเภอเมืองชุมพร">อำเภอเมืองชุมพร</option>
+                  <option value="อำเภอหลังสวน">อำเภอหลังสวน</option>
+                  <option value="อำเภอท่าแซะ">อำเภอท่าแซะ</option>
+                  <option value="อำเภอปะทิว">อำเภอปะทิว</option>
+                  <option value="อำเภอสวี">อำเภอสวี</option>
+                  <option value="อำเภอทุ่งตะโก">อำเภอทุ่งตะโก</option>
+                  <option value="อำเภอละแม">อำเภอละแม</option>
+                  <option value="อำเภอพะโต๊ะ">อำเภอพะโต๊ะ</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">ฐานเงินเดือน (บาท/เดือน):</label>
+                <input type="text" id="job-salary" placeholder="เช่น 20,000 - 28,000 บาท" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs" required>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">ทักษะที่ต้องการ (คั่นด้วยจุลภาค):</label>
+                <input type="text" id="job-skills" placeholder="เช่น Data Analytics, ภาษาจีน, E-commerce" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs" required>
+              </div>
+              <button type="submit" class="w-full py-2.5 bg-gov-gold text-slate-950 font-bold rounded-lg text-xs hover:bg-amber-600 transition">
+                <i class="fas fa-save mr-1"></i> บันทึกตำแหน่งงาน
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-2 glass-card rounded-2xl p-5">
+            <h3 class="text-base font-bold text-gov-slate mb-3 border-b pb-2">
+              <i class="fas fa-briefcase text-gov-navy mr-2"></i> รายการตำแหน่งงานว่างที่เปิดรับในชุมพร
+            </h3>
+            <div id="job-list-container" class="space-y-2 max-h-[400px] overflow-y-auto pr-1">
+              <!-- Populated by JavaScript -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Subtab 4: Manage Provincial Baseline & 5 Career Income Groups -->
+        <div id="gov-subtab-stats-content" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+          
+          <!-- Form A: Provincial Graduates Baseline -->
+          <div class="glass-card rounded-2xl p-5">
+            <h3 class="text-base font-bold text-gov-slate mb-3 border-b pb-2">
+              <i class="fas fa-user-graduate text-gov-navy mr-2"></i> ป้อนสถิติผู้สำเร็จการศึกษาในชุมพร (การ์ดที่ 1)
+            </h3>
+            <form id="admin-stats-form" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">ปีการศึกษา / ปีงบประมาณ:</label>
+                <input type="text" id="stats-year" placeholder="เช่น 2567" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs" required>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">จำนวนผู้สำเร็จการศึกษาในชุมพร (คน/ปี):</label>
+                <input type="number" id="stats-graduates" placeholder="เช่น 4800" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs" required>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">หน่วยงาน / สถาบันอ้างอิง:</label>
+                <input type="text" id="stats-source" placeholder="เช่น สถิติสำนักงานศึกษาธิการจังหวัดชุมพร" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs" required>
+              </div>
+              <button type="submit" class="w-full py-2.5 bg-gov-navy text-white font-bold rounded-lg text-xs hover:bg-blue-900 transition">
+                <i class="fas fa-save mr-1"></i> อัปเดตสถิติจังหวัด
+              </button>
+            </form>
+
+            <!-- Live Preview for Card 1 (Provincial Baseline Stats) -->
+            <div class="mt-5 pt-4 border-t border-slate-200">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-gov-navy flex items-center">
+                  <i class="fas fa-eye text-blue-600 mr-1.5"></i> ข้อมูลสถิติปัจจุบันในระบบ (พรีวิวการ์ดที่ 1)
+                </span>
+                <span id="preview-stats-tag" class="px-2 py-0.5 bg-blue-100 text-blue-900 text-[10px] font-bold rounded-full">
+                  กำลังโหลด...
+                </span>
+              </div>
+              <div id="preview-stats-container" class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs space-y-1.5">
+                <div class="animate-pulse space-y-2">
+                  <div class="h-3 bg-slate-200 rounded w-3/4"></div>
+                  <div class="h-3 bg-slate-200 rounded w-1/2"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Form B: 5 Career Groups Income Comparison -->
+          <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+            <div>
+              <h3 class="text-base font-bold text-gov-slate mb-3 border-b pb-2">
+                <i class="fas fa-coins text-gov-gold mr-2"></i> ป้อนฐานรายได้เปรียบเทียบ 5 กลุ่มอาชีพ (การ์ดที่ 3)
+              </h3>
+              <form id="admin-career-group-form" class="space-y-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">เลือกกลุ่มอาชีพยุทธศาสตร์:</label>
+                  <select id="career-category" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs focus:ring-2 focus:ring-gov-navy">
+                    <option value="cat1">1. เทคโนโลยี ดิจิทัล และไอที (IT & Digital Tech)</option>
+                    <option value="cat2">2. เกษตรอุตสาหกรรม แปรรูป และสมาร์ตฟาร์มมิ่ง (Agri-Tech)</option>
+                    <option value="cat3">3. การท่องเที่ยว การบริการ และโรงแรม (Hospitality)</option>
+                    <option value="cat4">4. บริหารการค้า โลจิสติกส์ และการเงิน (Business & Trade)</option>
+                    <option value="cat5">5. วิชาชีพเฉพาะทาง สาธารณสุข และงานราชการ (Public Sector)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">รายได้เฉลี่ยเมื่อทำงานในชุมพร (บาท/เดือน):</label>
+                  <input type="number" id="career-income-local" placeholder="เช่น 18000" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs" required>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">รายได้เฉลี่ยเมื่อย้ายไปทำ กทม./เมืองใหญ่ (บาท/เดือน):</label>
+                  <input type="number" id="career-income-outflow" placeholder="เช่น 32000" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs" required>
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-gov-gold text-slate-950 font-bold rounded-lg text-xs hover:bg-amber-600 transition">
+                  <i class="fas fa-save mr-1"></i> บันทึกฐานรายได้กลุ่มอาชีพนี้
+                </button>
+              </form>
+            </div>
+
+            <!-- Live Preview for Card 2 (5 Career Groups Income Data) -->
+            <div class="mt-5 pt-4 border-t border-slate-200">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-amber-900 flex items-center">
+                  <i class="fas fa-list-ol text-amber-600 mr-1.5"></i> รายชื่อฐานรายได้ 5 กลุ่มอาชีพในระบบ (พรีวิวการ์ดที่ 3)
+                </span>
+                <span id="preview-career-tag" class="px-2 py-0.5 bg-amber-100 text-amber-900 text-[10px] font-bold rounded-full">
+                  0 / 5 กลุ่ม
+                </span>
+              </div>
+              <div id="preview-career-groups-container" class="bg-amber-50/50 p-2.5 rounded-xl border border-amber-200/80 text-xs space-y-2 max-h-52 overflow-y-auto">
+                <div class="animate-pulse space-y-2 p-2">
+                  <div class="h-3 bg-amber-200/60 rounded w-3/4"></div>
+                  <div class="h-3 bg-amber-200/60 rounded w-1/2"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Universal KPI Drill-Down Modal Container -->
+  <div id="kpi-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden transform transition-all">
+      <div class="bg-gov-navy text-white px-6 py-4 flex items-center justify-between">
+        <h3 id="kpi-modal-title" class="font-bold text-base flex items-center">
+          <!-- Modal Title populated by JS -->
+        </h3>
+        <button id="kpi-modal-close" class="text-white/80 hover:text-white text-lg">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div id="kpi-modal-body" class="p-6 overflow-y-auto space-y-4 text-xs">
+        <!-- Modal Content populated by JS -->
+      </div>
+      <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 text-right">
+        <button id="kpi-modal-btn-close" class="px-4 py-2 bg-slate-800 text-white rounded-lg font-bold text-xs hover:bg-slate-900 transition">
+          ปิดหน้าต่าง
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unified Authentication Modal (Sign In & Register) -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full flex flex-col shadow-2xl border border-slate-200 overflow-hidden transform transition-all">
+      
+      <!-- Modal Header with Tab Navigation -->
+      <div class="bg-gov-navy text-white px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center space-x-2.5">
+          <div class="w-8 h-8 rounded-xl bg-gov-gold/90 flex items-center justify-center text-slate-950 font-bold shadow">
+            <i class="fas fa-user-lock"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-white">เข้าสู่ระบบ / สมัครสมาชิก</h3>
+            <p class="text-[10px] text-slate-300">Chumphon Brain Drain & AI Career Analytics</p>
+          </div>
+        </div>
+        <button id="auth-modal-close" class="text-slate-300 hover:text-white text-lg p-1 transition">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+
+      <!-- Auth Mode Tab Switcher -->
+      <div class="flex border-b border-slate-200 bg-slate-50 text-xs font-bold">
+        <button id="tab-btn-signin" class="auth-tab-btn flex-1 py-3 text-center text-gov-navy border-b-2 border-gov-navy bg-white transition">
+          <i class="fas fa-sign-in-alt mr-1"></i> เข้าสู่ระบบ (Sign In)
+        </button>
+        <button id="tab-btn-register" class="auth-tab-btn flex-1 py-3 text-center text-slate-500 hover:text-gov-navy transition">
+          <i class="fas fa-user-plus mr-1"></i> สมัครสมาชิก (Register)
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 overflow-y-auto max-h-[75vh]">
+        
+        <!-- TAB 1: SIGN IN FORM -->
+        <div id="auth-tab-signin" class="space-y-4">
+          <form id="email-login-form" class="space-y-3 text-xs">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">อีเมลผู้ใช้งาน (Email):</label>
+              <div class="relative">
+                <i class="fas fa-envelope absolute left-3 top-2.5 text-slate-400"></i>
+                <input type="email" id="login-email" placeholder="example@email.com" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3 py-2 focus:ring-2 focus:ring-gov-navy focus:bg-white" required>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label class="block font-semibold text-slate-700">รหัสผ่าน (Password):</label>
+                <button type="button" id="forgot-password-btn" class="text-[11px] text-gov-navy font-semibold hover:underline">ลืมรหัสผ่าน?</button>
+              </div>
+              <div class="relative">
+                <i class="fas fa-lock absolute left-3 top-2.5 text-slate-400"></i>
+                <input type="password" id="login-password" placeholder="••••••••" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3 py-2 focus:ring-2 focus:ring-gov-navy focus:bg-white" required>
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-2.5 bg-gov-navy hover:bg-blue-900 text-white font-bold rounded-xl shadow transition flex items-center justify-center space-x-2">
+              <i class="fas fa-sign-in-alt"></i>
+              <span>เข้าสู่ระบบด้วย Email</span>
+            </button>
+          </form>
+
+          <div class="relative flex py-2 items-center">
+            <div class="flex-grow border-t border-slate-200"></div>
+            <span class="flex-shrink mx-3 text-[11px] text-slate-400 font-semibold">หรือ เข้าสู่ระบบด้วย</span>
+            <div class="flex-grow border-t border-slate-200"></div>
+          </div>
+
+          <button id="modal-google-login-btn" onclick="window.handleLogin && window.handleLogin()" class="w-full py-2.5 bg-white hover:bg-slate-50 text-slate-800 font-bold border border-slate-300 rounded-xl shadow-sm transition flex items-center justify-center space-x-2 text-xs">
+            <svg class="w-4 h-4" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+            </svg>
+            <span>เข้าสู่ระบบด้วย Google Account</span>
+          </button>
+        </div>
+
+        <!-- TAB 2: REGISTER FORM -->
+        <div id="auth-tab-register" class="hidden space-y-4">
+          <form id="email-register-form" class="space-y-3 text-xs">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ชื่อ - นามสกุล (Full Name):*</label>
+              <div class="relative">
+                <i class="fas fa-user absolute left-3 top-2.5 text-slate-400"></i>
+                <input type="text" id="reg-name" placeholder="สมชาย สายการเรียน" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3 py-2 focus:ring-2 focus:ring-gov-navy focus:bg-white" required>
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">อีเมลผู้ใช้งาน (Email):*</label>
+              <div class="relative">
+                <i class="fas fa-envelope absolute left-3 top-2.5 text-slate-400"></i>
+                <input type="email" id="reg-email" placeholder="example@email.com" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3 py-2 focus:ring-2 focus:ring-gov-navy focus:bg-white" required>
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">รหัสผ่าน (อย่างน้อย 6 ตัวอักษร):*</label>
+              <div class="relative">
+                <i class="fas fa-lock absolute left-3 top-2.5 text-slate-400"></i>
+                <input type="password" id="reg-password" placeholder="••••••••" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3 py-2 focus:ring-2 focus:ring-gov-navy focus:bg-white" required minlength="6">
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ยืนยันรหัสผ่าน (Confirm Password):*</label>
+              <div class="relative">
+                <i class="fas fa-check-double absolute left-3 top-2.5 text-slate-400"></i>
+                <input type="password" id="reg-confirm-password" placeholder="••••••••" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3 py-2 focus:ring-2 focus:ring-gov-navy focus:bg-white" required minlength="6">
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">สถานะหลักของคุณ:*</label>
+              <select id="reg-role" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-gov-navy">
+                <option value="นักเรียน ม.ปลาย / ปวช.">1) นักเรียน ม.ปลาย / ปวช. (เตรียมเข้ามหาลัย)</option>
+                <option value="นิสิต / นักศึกษา มหาวิทยาลัย / ปวส.">2) นิสิต / นักศึกษา มหาวิทยาลัย / ปวส. (กำลังศึกษา)</option>
+                <option value="ผู้สำเร็จการศึกษา / วัยทำงาน">3) ผู้สำเร็จการศึกษา / วัยทำงาน / ผู้ประกอบการ</option>
+              </select>
+            </div>
+
+            <button type="submit" class="w-full py-2.5 bg-gov-gold hover:bg-amber-600 text-slate-950 font-bold rounded-xl shadow transition flex items-center justify-center space-x-2">
+              <i class="fas fa-user-plus"></i>
+              <span>สมัครสมาชิกสร้างบัญชีใหม่</span>
+            </button>
+          </form>
+
+          <div class="relative flex py-2 items-center">
+            <div class="flex-grow border-t border-slate-200"></div>
+            <span class="flex-shrink mx-3 text-[11px] text-slate-400 font-semibold">หรือ สมัครด้วย</span>
+            <div class="flex-grow border-t border-slate-200"></div>
+          </div>
+
+          <button onclick="window.handleLogin && window.handleLogin()" class="w-full py-2.5 bg-white hover:bg-slate-50 text-slate-800 font-bold border border-slate-300 rounded-xl shadow-sm transition flex items-center justify-center space-x-2 text-xs">
+            <svg class="w-4 h-4" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+            </svg>
+            <span>สมัครสมาชิกด้วย Google Account</span>
+          </button>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Streamlined Balanced Footer (Option 2) -->
+  <footer class="bg-gradient-to-b from-slate-900 to-slate-950 text-slate-300 border-t border-slate-800/80 text-xs py-6 mt-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+      
+      <div class="flex flex-col md:flex-row items-center justify-between gap-4 pb-4 border-b border-slate-800/60">
+        <!-- Left Side: Logo + Title + Concise Description -->
+        <div class="flex items-center space-x-3 text-center sm:text-left">
+          <div class="p-1.5 bg-white/95 rounded-xl shadow-sm border border-amber-400/30 shrink-0">
+            <img src="./images/school-logo.png" alt="โรงเรียนสอาดเผดิมวิทยา" class="w-10 h-10 object-contain">
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center justify-center sm:justify-start space-x-2">
+              <span class="font-bold text-white text-sm">Chumphon Brain Drain & AI Career Analytics</span>
+              <span class="px-2 py-0.5 bg-amber-400/20 text-amber-300 text-[10px] font-bold rounded-md border border-amber-400/30">Youth Project</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">ระบบวิเคราะห์ภาวะสมองไหลและโอกาสทางอาชีพจังหวัดชุมพรด้วย AI โดยนักเรียนโรงเรียนสอาดเผดิมวิทยา</p>
+          </div>
+        </div>
+
+        <!-- Right Side: 3 SDGs Badges -->
+        <div class="flex flex-wrap items-center justify-center md:justify-end gap-1.5 text-[11px]">
+          <span class="px-2.5 py-1 bg-emerald-950/80 text-emerald-300 font-medium rounded-lg border border-emerald-800/50 flex items-center space-x-1">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>SDG 8: งานที่เหมาะสม & เศรษฐกิจ</span>
+          </span>
+          <span class="px-2.5 py-1 bg-blue-950/80 text-blue-300 font-medium rounded-lg border border-blue-800/50 flex items-center space-x-1">
+            <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+            <span>SDG 10: ลดความเหลื่อมล้ำ</span>
+          </span>
+          <span class="px-2.5 py-1 bg-purple-950/80 text-purple-300 font-medium rounded-lg border border-purple-800/50 flex items-center space-x-1">
+            <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+            <span>SDG 11: เมืองยั่งยืน</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Bottom Copyright Bar -->
+      <div class="flex items-center justify-between text-[11px] text-slate-500">
+        <p>© <b>SA66 Youth New Gen</b>. All rights reserved.</p>
+        <p>เพื่อการศึกษาและยุทธศาสตร์พัฒนาจังหวัดชุมพร</p>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- Standalone Fail-Safe Inline Script for Tab Navigation -->
+  <script>
+    (function initStandaloneTabs() {
+      function switchTab(targetTab) {
+        const tabBtns = document.querySelectorAll('.nav-tab-btn');
+        const tabContents = document.querySelectorAll('.tab-content');
+
+        tabBtns.forEach(b => {
+          if (b.getAttribute('data-tab') === targetTab) {
+            b.classList.add('active', 'bg-blue-600', 'text-white', 'font-bold', 'shadow-md', 'shadow-blue-950/50');
+            b.classList.remove('bg-transparent', 'bg-slate-800', 'bg-slate-800/90', 'text-slate-300');
+          } else {
+            b.classList.remove('active', 'bg-blue-600', 'text-white', 'font-bold', 'shadow-md', 'shadow-blue-950/50');
+            b.classList.add('bg-transparent', 'text-slate-300');
+          }
+        });
+
+        tabContents.forEach(c => {
+          if (c.id === targetTab + '-tab') {
+            c.classList.remove('hidden');
+          } else {
+            c.classList.add('hidden');
+          }
+        });
+      }
+
+      document.addEventListener('click', function(e) {
+        const btn = e.target.closest('.nav-tab-btn');
+        if (btn) {
+          e.preventDefault();
+          const targetTab = btn.getAttribute('data-tab');
+          if (targetTab) switchTab(targetTab);
+        }
+
+        const subtabBtn = e.target.closest('.survey-subtab-btn');
+        if (subtabBtn) {
+          e.preventDefault();
+          const step = subtabBtn.getAttribute('data-step');
+          if (step) switchSurveySubtab(step);
+        }
+
+        const nextStepBtn = e.target.closest('.next-survey-step-btn');
+        if (nextStepBtn) {
+          e.preventDefault();
+          const targetStep = nextStepBtn.getAttribute('data-next-step');
+          if (targetStep) switchSurveySubtab(targetStep);
+        }
+      });
+
+      // Automatic Sync for user-origin-district to hidden user-target-district
+      document.addEventListener('change', function(e) {
+        if (e.target && e.target.id === 'user-origin-district') {
+          const targetElem = document.getElementById('user-target-district');
+          if (targetElem) targetElem.value = e.target.value;
+        }
+      });
+
+      window.switchSurveySubtab = function(stepNum) {
+        const subtabBtns = document.querySelectorAll('.survey-subtab-btn');
+        subtabBtns.forEach(b => {
+          if (b.getAttribute('data-step') === String(stepNum)) {
+            b.classList.add('active', 'bg-gov-navy', 'text-white', 'shadow-xs');
+            b.classList.remove('bg-white', 'text-slate-700');
+          } else {
+            b.classList.remove('active', 'bg-gov-navy', 'text-white', 'shadow-xs');
+            b.classList.add('bg-white', 'text-slate-700');
+          }
+        });
+
+        [1, 2, 3, 4].forEach(s => {
+          const block = document.getElementById(`survey-step-${s}`);
+          if (block) {
+            if (s === Number(stepNum)) {
+              block.classList.remove('hidden');
+            } else {
+              block.classList.add('hidden');
+            }
+          }
+        });
+
+        const submitContainer = document.getElementById('ai-submit-container');
+        if (submitContainer) {
+          if (Number(stepNum) === 4) {
+            submitContainer.classList.remove('hidden');
+          } else {
+            submitContainer.classList.add('hidden');
+          }
+        }
+      };
+
+      // Ensure form starts compact on Step 1 immediately upon page load
+      window.switchSurveySubtab(1);
+      document.addEventListener('DOMContentLoaded', function() {
+        window.switchSurveySubtab(1);
+      });
+    })();
+  </script>
+
+  <!-- Scripts Loading -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <script type="module" src="js/firebase-config.js"></script>
+  <script type="module" src="js/data.js"></script>
+  <script type="module" src="js/map.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
