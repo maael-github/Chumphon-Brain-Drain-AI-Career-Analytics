@@ -123,9 +123,9 @@ export const chumphonDistrictsData = {
 };
 
 export const overallStats = {
-  totalChumphonGraduatesAnnual: 4800,
+  totalChumphonGraduatesAnnual: 614,
   outflowPercentage: 66.8,
-  avgSalaryGap: 14200,
+  avgSalaryGap: 5200,
   topOutflowReasons: [
     { reason: "ไม่มีตำแหน่งงานตรงสายที่เรียนมา", percent: 42 },
     { reason: "ฐานรายได้และสวัสดิการต่ำกว่าเมืองใหญ่", percent: 35 },
