@@ -1,6 +1,6 @@
-﻿// js/app.js - Main Application Logic (Exposing handleLogin Globally for Direct Click Support)
+// js/app.js - Main Application Logic (Exposing handleLogin Globally for Direct Click Support)
 import { chumphonDistrictsData, overallStats } from './data.js';
-import { initChumphonMap, highlightDistrictOnMap, updateMapMarkerLiveData } from './map.js';
+import { initChumphonMap, highlightDistrictOnMap, updateMapMarkerLiveData, syncAllMapMarkersLiveData } from './map.js';
 import { 
   loginWithGoogle, 
   registerWithEmail,
@@ -69,6 +69,7 @@ window.handleSeedFirebase = async function() {
     if (typeof loadAdminBudgetsUI === 'function') loadAdminBudgetsUI();
     if (typeof loadAdminJobsUI === 'function') loadAdminJobsUI();
     if (typeof updateOutflowReasonsChart === 'function') updateOutflowReasonsChart();
+            if (typeof syncAllDistrictsToMap === 'function') syncAllDistrictsToMap();
   } else {
     alert("ไม่สามารถนำเข้าข้อมูลได้: " + (res.error || "เกิดข้อผิดพลาด"));
   }
@@ -984,6 +985,91 @@ async function updateOutflowReasonsChart() {
   }
 }
 
+
+// Real-time synchronization of all 8 district map circle colors & popups from live Firestore data
+async function syncAllDistrictsToMap() {
+  try {
+    const rawSurveys = await fetchRecentSurveys(200);
+    if (!rawSurveys || rawSurveys.length === 0) return;
+
+    // Deduplicate surveys (1 UID = 1 Voice)
+    const latestSurveysMap = new Map();
+    rawSurveys.forEach(s => {
+      if (!s) return;
+      const uid = s.userId || s.id || Math.random().toString();
+      if (!latestSurveysMap.has(uid)) latestSurveysMap.set(uid, s);
+    });
+    const surveys = Array.from(latestSurveysMap.values());
+
+    const liveDistrictsMap = {};
+
+    Object.keys(chumphonDistrictsData).forEach(key => {
+      const data = chumphonDistrictsData[key];
+      const shortName = data.name.replace("อำเภอ", "").trim();
+
+      let localSalaries = [];
+      let outflowSalaries = [];
+      let districtRiskScore = 0;
+      let districtSurveysCount = 0;
+
+      surveys.forEach(s => {
+        const origin = (s.originDistrict || s.district || "").trim();
+        const target = (s.userTargetDistrict || s.targetDistrict || origin).trim();
+        const location = (s.currentLocation || "").trim();
+
+        if (!origin && !target) return;
+
+        let isMatch = false;
+        if (shortName.includes("เมือง")) {
+          isMatch = (origin && origin.includes("เมือง")) || (target && target.includes("เมือง"));
+        } else {
+          isMatch = (origin && origin.includes(shortName)) || (target && target.includes(shortName));
+        }
+
+        if (isMatch) {
+          districtSurveysCount++;
+          const summary = (s.aiRecommendationSummary || s.brainDrainRisk || "").trim();
+          if (summary === "สูง") districtRiskScore += 0.80;
+          else if (summary === "ปานกลาง") districtRiskScore += 0.50;
+          else if (summary === "ต่ำ") districtRiskScore += 0.20;
+          else if (s.returnIntent && (s.returnIntent.includes("ต่างจังหวัด") || s.returnIntent.includes("ย้าย"))) districtRiskScore += 0.80;
+          else if (s.returnIntent && s.returnIntent.includes("ลังเล")) districtRiskScore += 0.50;
+          else if (s.returnIntent && (s.returnIntent.includes("100%") || s.returnIntent.includes("ชุมพร"))) districtRiskScore += 0.20;
+          else districtRiskScore += 0.50;
+
+          if (s.expectedSalary) {
+            const match = s.expectedSalary.match(/(\d[\d,]*)/g);
+            if (match && match.length > 0) {
+              const num = parseInt(match[0].replace(/,/g, ''));
+              if (!isNaN(num) && num > 0) {
+                if (location.includes("ชุมพร")) localSalaries.push(num);
+                else outflowSalaries.push(num);
+              }
+            }
+          }
+        }
+      });
+
+      if (districtSurveysCount > 0) {
+        const liveRate = Number(((districtRiskScore / districtSurveysCount) * 100).toFixed(1));
+        const avgLocal = localSalaries.length > 0 ? Math.round(localSalaries.reduce((a, b) => a + b, 0) / localSalaries.length) : data.avgIncomeLocal;
+        const avgOutflow = outflowSalaries.length > 0 ? Math.round(outflowSalaries.reduce((a, b) => a + b, 0) / outflowSalaries.length) : data.avgIncomeOutflow;
+
+        liveDistrictsMap[key] = {
+          rate: liveRate,
+          avgLocal: avgLocal,
+          avgOutflow: avgOutflow
+        };
+      }
+    });
+
+    syncAllMapMarkersLiveData(liveDistrictsMap);
+    window.syncAllDistrictsToMap = syncAllDistrictsToMap;
+  } catch (err) {
+    console.warn("Failed to sync all districts to map:", err);
+  }
+}
+
 // Map Module & District Selector
 function initMapModule() {
   const selector = document.getElementById('district-select');
@@ -1007,6 +1093,7 @@ function initMapModule() {
     if (chumphonDistrictsData[initialKey]) {
       updateDistrictDetailCard(initialKey, chumphonDistrictsData[initialKey]);
     }
+    syncAllDistrictsToMap();
   }
 }
 
@@ -1455,9 +1542,10 @@ function generateLocalAIAnalysis(userData, availableJobs = []) {
   };
 }
 
-// Direct Client-Side Gemini AI Call Fallback (Guarantees Real AI Inference on Local Live Server)
-async function callGeminiDirectly(userData, availableJobs) {
-  const apiKey = "AQ.Ab8RN6JxTTA_MkOBjIFs94frnGf5nsIdrixsdSNhr4tINucZMw";
+// Direct Client-Side Groq AI Career Call (Powered by Groq Cloud AI Engine)
+async function callGroqCareerDirectly(userData, availableJobs) {
+  const groqApiKey = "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";
+  const models = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.6-27b", "groq/compound"];
 
   const systemPrompt = `คุณคือผู้เชี่ยวชาญด้านยุทธศาสตร์การพัฒนาทรัพยากรมนุษย์และโมเดลลดความเหลื่อมล้ำ/ภาวะสมองไหลของจังหวัดชุมพร (Chumphon Brain Drain & HR Career Strategist)
 ให้วิเคราะห์ข้อมูลของผู้ตอบแบบสำรวจ ซึ่งอาจเป็น 1 ใน 3 กลุ่ม:
@@ -1531,42 +1619,43 @@ async function callGeminiDirectly(userData, availableJobs) {
 
 ตำแหน่งงานว่างในระบบปัจจุบัน: ${JSON.stringify(availableJobs || [])}`;
 
-  const groqApiKey = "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";
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
+  for (const model of models) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
 
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${groqApiKey}`,
-        'Content-Type': 'application/json'
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt }
-        ],
-        temperature: 0.3,
-        response_format: { type: "json_object" }
-      })
-    });
-    clearTimeout(timeoutId);
+      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${groqApiKey}`,
+          'Content-Type': 'application/json'
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: model,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt }
+          ],
+          temperature: 0.3,
+          response_format: { type: "json_object" }
+        })
+      });
+      clearTimeout(timeoutId);
 
-    if (response.ok) {
-      const json = await response.json();
-      const rawText = json.choices?.[0]?.message?.content;
-      if (rawText) {
-        const parsed = safeParseJSON(rawText);
-        if (parsed) {
-          return { success: true, data: parsed };
+      if (response.ok) {
+        const json = await response.json();
+        const rawText = json.choices?.[0]?.message?.content;
+        if (rawText) {
+          const parsed = safeParseJSON(rawText);
+          if (parsed) {
+            return { success: true, data: parsed };
+          }
         }
       }
+    } catch (err) {
+      console.warn("Groq Career AI Attempt failed on model:", model, err);
     }
-  } catch (err) {
-    console.warn("Groq Cloud User Analysis AI Attempt failed:", err);
   }
 
   return generateLocalAIAnalysis(userData, availableJobs);
@@ -1797,37 +1886,17 @@ function initAICareerForm() {
 
     try {
       const jobs = await fetchJobOpenings();
-      let resData = await callGeminiDirectly(userData, jobs).catch(() => null);
-
-      if (!resData || !resData.success) {
-        try {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 2000);
-          const response = await fetch('/api/gemini', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: controller.signal,
-            body: JSON.stringify({
-              action: 'career_analysis',
-              userData: userData,
-              availableJobs: jobs
-            })
-          });
-          clearTimeout(timeoutId);
-
-          if (response && response.ok) {
-            resData = await response.json();
-          }
-        } catch (proxyErr) {
-          console.warn("Vercel Proxy unavailable locally:", proxyErr);
-        }
-      }
+      let resData = await callGroqCareerDirectly(userData, jobs).catch(() => null);
 
       if (!resData || !resData.success) {
         resData = generateLocalAIAnalysis(userData, jobs);
       }
 
-      if (resData && resData.success && resData.data) {
+      if (resData && resData.data) {
+        // Guarantee current tab view is active
+        const btnCurrentTab = document.getElementById('ai-view-btn-current');
+        if (btnCurrentTab) btnCurrentTab.click();
+
         renderAIResults(resData.data, jobs, userData);
         
         // Show results immediately, notify user and scroll into view
@@ -1845,16 +1914,21 @@ function initAICareerForm() {
         showNotify("ประมวลผล AI สำเร็จ!", "สร้างรายงานวิเคราะห์โอกาสทางอาชีพส่วนบุคคลเรียบร้อยแล้ว", "success", "#1E3A8A");
 
         // Persist survey to Firestore asynchronously in background without blocking UI
-        saveUserSurvey({
-          ...userData,
-          fullAIResult: resData.data,
-          aiRecommendationSummary: resData.data.brainDrainRisk
-        }).then(() => {
-          loadRecentSurveysUI();
-          initDynamicKPICards();
-          updateOutflowReasonsChart();
-          loadUserSurveyHistoryUI();
-        }).catch(err => console.warn("Background survey save warning:", err));
+        try {
+          saveUserSurvey({
+            ...userData,
+            fullAIResult: resData.data,
+            aiRecommendationSummary: resData.data.brainDrainRisk || 'ปานกลาง'
+          }).then(() => {
+            if (typeof loadRecentSurveysUI === 'function') loadRecentSurveysUI();
+            if (typeof initDynamicKPICards === 'function') initDynamicKPICards();
+            if (typeof updateOutflowReasonsChart === 'function') updateOutflowReasonsChart();
+            if (typeof syncAllDistrictsToMap === 'function') syncAllDistrictsToMap();
+            if (typeof loadUserSurveyHistoryUI === 'function') loadUserSurveyHistoryUI();
+          }).catch(err => console.warn("Background survey save warning:", err));
+        } catch (saveErr) {
+          console.warn("Survey save background err:", saveErr);
+        }
 
       } else {
         alert("เกิดข้อผิดพลาดในการประมวลผล AI: " + (resData?.error || "โปรดลองใหม่อีกครั้ง"));
@@ -2155,7 +2229,7 @@ window.toggleReportAccordion = function(index) {
 };
 
 // Intelligent Local Policy Strategist Engine
-function generateLocalPolicyAnalysis(queryInput, budgets = [], surveys = []) {
+function generateLocalPolicyAnalysis(queryInput, budgets = [], surveys = [], provincialStats = {}) {
   const query = queryInput || "";
   
   // 1. Detect target districts mentioned in query
@@ -2358,61 +2432,92 @@ function generateLocalPolicyAnalysis(queryInput, budgets = [], surveys = []) {
   };
 }
 
-// Helper function to calculate live district out-migration / brain drain rates from surveys
-function computeLiveDistrictRates(surveys = []) {
+// Helper function to calculate live district out-migration / brain drain rates from surveys (100% Synced with Map Popup)
+function computeLiveDistrictRates(rawSurveys = []) {
   const defaultRates = {
-    "à¸­à¸³à¹€à¸ à¸­à¹€à¸¡à¸·à¸­à¸‡à¸Šà¸¸à¸¡à¸žà¸£": 79,
-    "à¸­à¸³à¹€à¸ à¸­à¸«à¸¥à¸±à¸‡à¸ªà¸§à¸™": 74,
-    "à¸­à¸³à¹€à¸ à¸­à¸—à¹ˆà¸²à¹à¸‹à¸°": 71,
-    "à¸­à¸³à¹€à¸ à¸­à¸›à¸°à¸—à¸´à¸§": 68,
-    "à¸­à¸³à¹€à¸ à¸­à¸ªà¸§à¸µ": 65,
-    "à¸­à¸³à¹€à¸ à¸­à¸¥à¸°à¹à¸¡": 62,
-    "à¸­à¸³à¹€à¸ à¸­à¸žà¸°à¹‚à¸•à¹Šà¸°": 58,
-    "à¸­à¸³à¹€à¸ à¸­à¸—à¸¸à¹ˆà¸‡à¸•à¸°à¹‚à¸": 54
+    "อำเภอเมืองชุมพร": 54,
+    "อำเภอหลังสวน": 62,
+    "อำเภอท่าแซะ": 71,
+    "อำเภอปะทิว": 58,
+    "อำเภอสวี": 68,
+    "อำเภอละแม": 74,
+    "อำเภอพะโต๊ะ": 79,
+    "อำเภอทุ่งตะโก": 65
   };
 
-  if (!Array.isArray(surveys) || surveys.length === 0) {
+  if (!Array.isArray(rawSurveys) || rawSurveys.length === 0) {
     return defaultRates;
   }
 
-  const districtCounts = {};
-  const districtOutflow = {};
-
-  surveys.forEach(s => {
+  // Deduplicate taking only the latest submission per userId (1 UID = 1 Voice on Map)
+  const latestSurveysMap = new Map();
+  rawSurveys.forEach(s => {
     if (!s) return;
-    const d = s.originDistrict || s.district;
-    if (!d) return;
-
-    if (!districtCounts[d]) {
-      districtCounts[d] = 0;
-      districtOutflow[d] = 0;
-    }
-    districtCounts[d]++;
-
-    const currentLoc = s.currentLocation || "";
-    const returnIntent = s.returnIntent || "";
-    if (currentLoc.includes("à¸à¸£à¸¸à¸‡à¹€à¸—à¸ž") || currentLoc.includes("à¸•à¹ˆà¸²à¸‡à¸ˆà¸±à¸‡à¸«à¸§à¸±à¸”") || currentLoc.includes("à¸•à¹ˆà¸²à¸‡à¸›à¸£à¸°à¹€à¸—à¸¨") || returnIntent.includes("à¹„à¸¡à¹ˆ") || returnIntent.includes("à¸¢à¸±à¸‡à¹„à¸¡à¹ˆà¹à¸™à¹ˆà¹ƒà¸ˆ")) {
-      districtOutflow[d]++;
+    const uid = s.userId || s.id || Math.random().toString();
+    if (!latestSurveysMap.has(uid)) {
+      latestSurveysMap.set(uid, s);
     }
   });
+  const surveys = Array.from(latestSurveysMap.values());
 
   const result = { ...defaultRates };
-  Object.keys(districtCounts).forEach(d => {
-    if (districtCounts[d] > 0) {
-      const rate = Math.round((districtOutflow[d] / districtCounts[d]) * 100);
-      result[d] = Math.max(30, Math.min(95, rate));
+
+  Object.keys(chumphonDistrictsData).forEach(key => {
+    const dObj = chumphonDistrictsData[key];
+    const fullName = dObj.name;
+    const shortName = fullName.replace("อำเภอ", "");
+
+    let districtRiskScore = 0;
+    let districtSurveysCount = 0;
+
+    surveys.forEach(s => {
+      const origin = (s.originDistrict || s.district || "").trim();
+      const target = (s.userTargetDistrict || s.targetDistrict || origin).trim();
+
+      if (!origin && !target) return;
+
+      let isMatch = false;
+      if (shortName.includes("เมือง")) {
+        isMatch = (origin && origin.includes("เมือง")) || (target && target.includes("เมือง"));
+      } else {
+        isMatch = (origin && origin.includes(shortName)) || (target && target.includes(shortName));
+      }
+
+      if (isMatch) {
+        districtSurveysCount++;
+        const summary = (s.aiRecommendationSummary || s.brainDrainRisk || "").trim();
+        if (summary === "สูง") {
+          districtRiskScore += 0.80;
+        } else if (summary === "ปานกลาง") {
+          districtRiskScore += 0.50;
+        } else if (summary === "ต่ำ") {
+          districtRiskScore += 0.20;
+        } else if (s.returnIntent && (s.returnIntent.includes("ต่างจังหวัด") || s.returnIntent.includes("ย้าย"))) {
+          districtRiskScore += 0.80;
+        } else if (s.returnIntent && s.returnIntent.includes("ลังเล")) {
+          districtRiskScore += 0.50;
+        } else if (s.returnIntent && (s.returnIntent.includes("100%") || s.returnIntent.includes("ชุมพร"))) {
+          districtRiskScore += 0.20;
+        } else {
+          districtRiskScore += 0.50;
+        }
+      }
+    });
+
+    if (districtSurveysCount > 0) {
+      result[fullName] = Number(((districtRiskScore / districtSurveysCount) * 100).toFixed(1));
+    } else {
+      result[fullName] = dObj.brainDrainRate;
     }
   });
 
   return result;
 }
 
-async function callGeminiPolicyDirectly(queryInput, budgets = [], districtLiveMetrics = {}, provincialStats = {}, careerGroups = [], jobOpenings = []) {
-  const apiKey = "AQ.Ab8RN6JxTTA_MkOBjIFs94frnGf5nsIdrixsdSNhr4tINucZMw";
-  const endpoints = [
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${apiKey}`,
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`
-  ];
+// Direct Client-Side Groq AI Policy Call (Powered by Groq Cloud AI Engine)
+async function callGroqPolicyDirectly(queryInput, budgets = [], districtLiveMetrics = {}, provincialStats = {}, careerGroups = [], jobOpenings = []) {
+  const groqApiKey = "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";
+  const models = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.6-27b", "groq/compound"];
 
   let liveMetricsText = "";
   if (districtLiveMetrics && typeof districtLiveMetrics === 'object' && Object.keys(districtLiveMetrics).length > 0) {
@@ -2505,44 +2610,43 @@ ${liveMetricsText}
 ฐานรายได้ 5 กลุ่มอาชีพในชุมพร: ${JSON.stringify(careerGroups || [])}
 ตำแหน่งงานว่างในพื้นที่: ${JSON.stringify(jobOpenings || [])}`;
 
-  const groqApiKey = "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";
-  const url = "https://api.groq.com/openai/v1/chat/completions";
+  for (const model of models) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
 
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
+      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${groqApiKey}`,
+          'Content-Type': 'application/json'
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: model,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt }
+          ],
+          temperature: 0.3,
+          response_format: { type: "json_object" }
+        })
+      });
+      clearTimeout(timeoutId);
 
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${groqApiKey}`,
-        'Content-Type': 'application/json'
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt }
-        ],
-        temperature: 0.3,
-        response_format: { type: "json_object" }
-      })
-    });
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const json = await response.json();
-      const rawText = json.choices?.[0]?.message?.content;
-      if (rawText) {
-        const parsed = safeParseJSON(rawText);
-        if (parsed) {
-          return { success: true, data: parsed };
+      if (response.ok) {
+        const json = await response.json();
+        const rawText = json.choices?.[0]?.message?.content;
+        if (rawText) {
+          const parsed = safeParseJSON(rawText);
+          if (parsed) {
+            return { success: true, data: parsed };
+          }
         }
       }
+    } catch (e) {
+      console.warn("Groq Policy AI Attempt failed on model:", model, e);
     }
-  } catch (e) {
-    console.warn("Groq Cloud Policy AI Attempt failed/timed out:", e);
   }
 
   // Fast & guaranteed local intelligent fallback
@@ -2606,38 +2710,9 @@ function initPolicyForm() {
       }
 
       const districtLiveMetrics = computeLiveDistrictRates(surveys);
+      window.currentDistrictLiveMetrics = districtLiveMetrics;
 
-      let resData = await callGeminiPolicyDirectly(queryInput, budgets, districtLiveMetrics, provincialStats, careerGroups, jobOpenings).catch(() => null);
-
-      if (!resData || !resData.success || !resData.data) {
-        try {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 2000); // 2s fast timeout for local proxy fallback
-
-          const response = await fetch('/api/gemini', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: controller.signal,
-            body: JSON.stringify({
-              action: 'policy_analysis',
-              policyQuery: queryInput,
-              provincialBudgets: budgets,
-              districtLiveMetrics: districtLiveMetrics,
-              provincialStats: provincialStats,
-              careerGroups: careerGroups,
-              jobOpenings: jobOpenings
-            })
-          }).catch(() => null);
-
-          clearTimeout(timeoutId);
-
-          if (response && response.ok) {
-            resData = await response.json().catch(() => null);
-          }
-        } catch (proxyErr) {
-          console.warn("Vercel Proxy unavailable locally:", proxyErr);
-        }
-      }
+      let resData = await callGroqPolicyDirectly(queryInput, budgets, districtLiveMetrics, provincialStats, careerGroups, jobOpenings).catch(() => null);
 
       if (!resData || !resData.success || !resData.data) {
         resData = generateLocalPolicyAnalysis(queryInput, budgets, surveys, provincialStats);
@@ -2826,9 +2901,6 @@ function renderPolicyResults(data) {
 
   let budgetAllocationsHTML = "";
   if (targetAllocations.length > 0) {
-    const totalCategoryNum = parseFloat(String(data.totalCategoryBudget || '').replace(/[^0-9.]/g, '')) || 
-      targetAllocations.reduce((sum, item) => sum + (parseFloat(String(item.allocatedAmount || '').replace(/[^0-9.]/g, '')) || 0), 0) || 45000000;
-
     budgetAllocationsHTML = `
       <div>
         <h5 class="text-xs font-bold text-gov-navy mb-2 flex items-center">
@@ -2836,10 +2908,34 @@ function renderPolicyResults(data) {
         </h5>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 mb-3">
           ${targetAllocations.map(b => {
-            const itemNum = parseFloat(String(b.allocatedAmount || '').replace(/[^0-9.]/g, '')) || 0;
-            const itemPct = (totalCategoryNum > 0 && itemNum > 0) ? ((itemNum / totalCategoryNum) * 100).toFixed(1) : null;
-            const pctLabel = itemPct ? ` <span class="text-[9.5px] font-semibold text-amber-800 ml-1">(สัดส่วน ${itemPct}% ของหมวดงบประมาณ)</span>` : '';
             const formattedAmount = formatPolicyMetricValue(b.allocatedAmount, 'บาท', '0 บาท');
+            
+            // Clean up formattedAmount to remove trailing percentage duplicates like "(14% ของงบหมวดนี้)"
+            const cleanAmount = String(formattedAmount).replace(/\s*\([0-9.]+%[^\)]*\)/g, '').trim();
+
+            // Extract real brain drain rate from live database metrics or fallback to standard data
+            let realCrisisText = b.crisisSituation || "";
+            const dName = b.district || "";
+            let dbRate = null;
+            if (window.currentDistrictLiveMetrics && window.currentDistrictLiveMetrics[dName]) {
+              dbRate = window.currentDistrictLiveMetrics[dName];
+            } else {
+              const matchedKey = Object.keys(chumphonDistrictsData).find(k => chumphonDistrictsData[k].name === dName);
+              if (matchedKey && chumphonDistrictsData[matchedKey]) {
+                dbRate = chumphonDistrictsData[matchedKey].brainDrainRate;
+              }
+            }
+
+            if (dbRate !== null && dbRate !== undefined) {
+              let reason = "ข้อจำกัดตำแหน่งงานเฉพาะทางและการขาดศูนย์บ่มเพาะทักษะยุคใหม่";
+              if (b.crisisSituation) {
+                const sub = b.crisisSituation.split("จาก");
+                if (sub.length > 1) {
+                  reason = sub.slice(1).join("จาก").trim();
+                }
+              }
+              realCrisisText = `มีอัตราภาวะสมองไหลจริง ${dbRate}% จาก${reason}`;
+            }
 
             return `
             <div class="p-3 bg-amber-50/70 border border-amber-200 rounded-xl space-y-1 text-xs">
@@ -2847,11 +2943,11 @@ function renderPolicyResults(data) {
                 <span class="font-extrabold text-gov-navy flex items-center">
                   <i class="fas fa-map-marker-alt text-gov-red mr-1"></i>${b.district}
                 </span>
-                <span class="font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded text-[10px] border border-amber-300 self-start sm:self-auto">
-                  ${formattedAmount}${pctLabel}
+                <span class="font-bold text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded text-[11px] border border-amber-300 self-start sm:self-auto shadow-2xs">
+                  ${cleanAmount}
                 </span>
               </div>
-              <p class="text-[11px] text-slate-700"><b>วิกฤตพื้นที่:</b> ${b.crisisSituation}</p>
+              <p class="text-[11px] text-slate-700"><b>วิกฤตพื้นที่:</b> ${realCrisisText}</p>
               <div class="p-2 bg-white rounded border border-amber-100 text-[11px] text-blue-950 font-medium">
                 <b>แนวทางใช้เงินงบประมาณ:</b> ${b.actionPlan}
               </div>
