@@ -139,3 +139,12 @@ export function updateMapMarkerLiveData(districtKey, brainDrainRate, avgLocal, a
 
   targetMarker.setPopupContent(popupContent);
 }
+
+export function syncAllMapMarkersLiveData(liveDistrictsMap = {}) {
+  Object.keys(liveDistrictsMap).forEach(districtKey => {
+    const info = liveDistrictsMap[districtKey];
+    if (info) {
+      updateMapMarkerLiveData(districtKey, info.rate, info.avgLocal, info.avgOutflow, true);
+    }
+  });
+}
